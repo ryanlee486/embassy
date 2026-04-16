@@ -5,11 +5,13 @@ use embassy_hal_internal::{Peri, PeripheralType};
 use crate::gpio::{self, GpioPin, Mode, OutputType, Pull};
 use crate::rcc;
 
+pub mod buffered;
+
 // Register offsets within the USART peripheral block
-const SR_OFFSET: usize = 0x00;
-const DR_OFFSET: usize = 0x04;
+pub(crate) const SR_OFFSET: usize = 0x00;
+pub(crate) const DR_OFFSET: usize = 0x04;
 const BRR_OFFSET: usize = 0x08;
-const CR1_OFFSET: usize = 0x0C;
+pub(crate) const CR1_OFFSET: usize = 0x0C;
 const CR2_OFFSET: usize = 0x10;
 const PR_OFFSET: usize = 0x18;
 
@@ -60,13 +62,16 @@ pub(crate) trait SealedInstance {
     fn base_addr() -> u32;
     fn fcg_reg() -> u32;
     fn fcg_bit() -> u32;
+    fn index() -> usize;
+    fn ri_source() -> u32;
+    fn ti_source() -> u32;
 }
 
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType + 'static {}
 
 macro_rules! impl_usart {
-    ($name:ident, $base:expr, $fcg_reg:expr, $fcg_bit:expr) => {
+    ($name:ident, $base:expr, $fcg_reg:expr, $fcg_bit:expr, $idx:expr, $ri:expr, $ti:expr) => {
         impl SealedInstance for crate::chips::hc32f460::peripherals::$name {
             fn base_addr() -> u32 {
                 $base
@@ -77,19 +82,26 @@ macro_rules! impl_usart {
             fn fcg_bit() -> u32 {
                 $fcg_bit
             }
+            fn index() -> usize {
+                $idx
+            }
+            fn ri_source() -> u32 {
+                $ri
+            }
+            fn ti_source() -> u32 {
+                $ti
+            }
         }
         impl Instance for crate::chips::hc32f460::peripherals::$name {}
     };
 }
 
-// Verified against hc32f460-pac/src/lib.rs (PAC is authoritative over DTS):
-//   USART1 @ 0x4001_D000   USART2 @ 0x4001_D400
-//   USART3 @ 0x4002_1000   USART4 @ 0x4002_1400
-// FCG1 bit assignments: 24..27 for USART1..4
-impl_usart!(USART1, 0x4001_D000, 1, 24);
-impl_usart!(USART2, 0x4001_D400, 1, 25);
-impl_usart!(USART3, 0x4002_1000, 1, 26);
-impl_usart!(USART4, 0x4002_1400, 1, 27);
+use crate::pac::interrupt_source;
+
+impl_usart!(USART1, 0x4001_D000, 1, 24, 0, interrupt_source::USART1_RI, interrupt_source::USART1_TI);
+impl_usart!(USART2, 0x4001_D400, 1, 25, 1, interrupt_source::USART2_RI, interrupt_source::USART2_TI);
+impl_usart!(USART3, 0x4002_1000, 1, 26, 2, interrupt_source::USART3_RI, interrupt_source::USART3_TI);
+impl_usart!(USART4, 0x4002_1400, 1, 27, 3, interrupt_source::USART4_RI, interrupt_source::USART4_TI);
 
 pub struct Uart<'d, T: Instance> {
     _phantom: PhantomData<&'d mut T>,
@@ -219,4 +231,15 @@ impl<T: Instance> embedded_io::Read for Uart<'_, T> {
         buf[0] = self.blocking_read_byte();
         Ok(1)
     }
+}
+
+/// Wire USART RX/TX interrupts to NVIC lines via INTC for async operation.
+///
+/// `ri_irq` and `ti_irq` are the dedicated NVIC IRQ line numbers (0..127) to use.
+pub fn enable_async<T: Instance>(ri_irq: u16, ti_irq: u16) {
+    unsafe {
+        crate::intc::irq_register(ri_irq, T::ri_source());
+        crate::intc::irq_register(ti_irq, T::ti_source());
+    }
+    buffered::enable_rx_interrupt(T::base_addr());
 }

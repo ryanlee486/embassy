@@ -24,6 +24,15 @@ pub mod gpio;
 #[cfg(usart)]
 pub mod usart;
 
+#[cfg(dma)]
+pub mod dma;
+
+#[cfg(exti)]
+pub mod exti;
+
+#[cfg(feature = "_time-driver")]
+mod time_driver;
+
 pub struct Config {
     pub rcc: rcc::Config,
 }

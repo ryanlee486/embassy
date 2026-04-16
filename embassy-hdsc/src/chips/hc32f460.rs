@@ -52,11 +52,29 @@ embassy_hal_internal::interrupt_mod!(
 );
 
 pub fn init(config: crate::Config) -> Peripherals {
+    let p = Peripherals::take();
+
     crate::rcc::init(config.rcc);
 
+    // Release JTAG debug pins (JTDO, TRST, JTDI) for GPIO use.
+    // PSPCR is at PORT_BASE + 0x3F4; clear bottom 5 bits.
     unsafe {
-        cortex_m::interrupt::enable();
+        crate::gpio::gpio_unlock_raw();
+        const PSPCR: *mut u16 = (0x4005_3800 + 0x3F4) as *mut u16;
+        let val = core::ptr::read_volatile(PSPCR);
+        core::ptr::write_volatile(PSPCR, val & !0x1F);
+        crate::gpio::gpio_lock_raw();
     }
 
-    Peripherals::take()
+    crate::intc::clear_all();
+
+    #[cfg(dma)]
+    crate::dma::init();
+
+    #[cfg(feature = "time-driver-timera1")]
+    crate::time_driver::init();
+
+    unsafe { cortex_m::interrupt::enable() };
+
+    p
 }
