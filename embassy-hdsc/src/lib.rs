@@ -1,0 +1,62 @@
+#![no_std]
+#![allow(async_fn_in_trait)]
+
+#[cfg(not(hc32f460))]
+compile_error!("No chip feature selected. Enable exactly one of: hc32f460");
+
+#[macro_use]
+mod fmt;
+
+#[cfg(feature = "unstable-pac")]
+pub use hc32f460_pac as pac;
+#[cfg(not(feature = "unstable-pac"))]
+pub(crate) use hc32f460_pac as pac;
+
+pub mod chips;
+
+#[cfg(hc32f460)]
+pub use chips::hc32f460::{init, interrupt, Peripherals};
+
+pub mod intc;
+pub mod rcc;
+pub mod gpio;
+
+pub struct Config {
+    pub rcc: rcc::Config,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            rcc: rcc::Config::default(),
+        }
+    }
+}
+
+#[macro_export]
+macro_rules! bind_interrupts {
+    ($(#[$attr:meta])* $vis:vis struct $name:ident {
+        $(
+            $(#[cfg($cond_irq:meta)])?
+            $irq:ident => $(
+                $(#[cfg($cond_handler:meta)])?
+                $handler:ty
+            ),*;
+        )*
+    }) => {
+        $(#[$attr])*
+        $vis struct $name;
+
+        $(
+            $(#[cfg($cond_irq)])?
+            #[allow(non_snake_case)]
+            #[no_mangle]
+            unsafe extern "C" fn $irq() {
+                $(
+                    $(#[cfg($cond_handler)])?
+                    <$handler as $crate::interrupt::typelevel::Handler<$crate::interrupt::typelevel::$irq>>::on_interrupt();
+                )*
+            }
+        )*
+    };
+}
