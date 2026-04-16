@@ -54,9 +54,7 @@ pub struct Flash<'d> {
 
 impl<'d> Flash<'d> {
     pub fn new(_flash: Peri<'d, crate::chips::hc32f460::peripherals::FLASH>) -> Self {
-        Self {
-            _phantom: PhantomData,
-        }
+        Self { _phantom: PhantomData }
     }
 
     fn unlock(&self) {

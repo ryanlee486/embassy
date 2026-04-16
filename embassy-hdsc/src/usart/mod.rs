@@ -98,10 +98,42 @@ macro_rules! impl_usart {
 
 use crate::pac::interrupt_source;
 
-impl_usart!(USART1, 0x4001_D000, 1, 24, 0, interrupt_source::USART1_RI, interrupt_source::USART1_TI);
-impl_usart!(USART2, 0x4001_D400, 1, 25, 1, interrupt_source::USART2_RI, interrupt_source::USART2_TI);
-impl_usart!(USART3, 0x4002_1000, 1, 26, 2, interrupt_source::USART3_RI, interrupt_source::USART3_TI);
-impl_usart!(USART4, 0x4002_1400, 1, 27, 3, interrupt_source::USART4_RI, interrupt_source::USART4_TI);
+impl_usart!(
+    USART1,
+    0x4001_D000,
+    1,
+    24,
+    0,
+    interrupt_source::USART1_RI,
+    interrupt_source::USART1_TI
+);
+impl_usart!(
+    USART2,
+    0x4001_D400,
+    1,
+    25,
+    1,
+    interrupt_source::USART2_RI,
+    interrupt_source::USART2_TI
+);
+impl_usart!(
+    USART3,
+    0x4002_1000,
+    1,
+    26,
+    2,
+    interrupt_source::USART3_RI,
+    interrupt_source::USART3_TI
+);
+impl_usart!(
+    USART4,
+    0x4002_1400,
+    1,
+    27,
+    3,
+    interrupt_source::USART4_RI,
+    interrupt_source::USART4_TI
+);
 
 pub struct Uart<'d, T: Instance> {
     _phantom: PhantomData<&'d mut T>,

@@ -89,10 +89,18 @@ pub trait Instance: SealedInstance + PeripheralType + 'static {}
 macro_rules! impl_i2s {
     ($name:ident, $base:expr, $fcg_bit:expr, $tx_src:expr, $rx_src:expr) => {
         impl SealedInstance for crate::chips::hc32f460::peripherals::$name {
-            fn base_addr() -> u32 { $base }
-            fn fcg_bit() -> u32 { $fcg_bit }
-            fn tx_dma_source() -> u32 { $tx_src }
-            fn rx_dma_source() -> u32 { $rx_src }
+            fn base_addr() -> u32 {
+                $base
+            }
+            fn fcg_bit() -> u32 {
+                $fcg_bit
+            }
+            fn tx_dma_source() -> u32 {
+                $tx_src
+            }
+            fn rx_dma_source() -> u32 {
+                $rx_src
+            }
         }
         impl Instance for crate::chips::hc32f460::peripherals::$name {}
     };
@@ -128,9 +136,8 @@ impl<'d, T: Instance> I2s<'d, T> {
         i2s.modify_ctrl(|v| v | CTRL_FIFOR);
 
         // Configure CFGR: standard, data length, channel length
-        let cfgr = (config.standard as u32)
-            | ((config.data_length as u32) << 2)
-            | ((config.channel_length as u32) << 4);
+        let cfgr =
+            (config.standard as u32) | ((config.data_length as u32) << 2) | ((config.channel_length as u32) << 4);
         i2s.write_reg(CFGR_OFFSET, cfgr);
 
         // Configure prescaler

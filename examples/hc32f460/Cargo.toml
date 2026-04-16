@@ -15,6 +15,7 @@ defmt = "1.0"
 defmt-rtt = "1.0"
 panic-probe = { version = "1.0", features = ["print-defmt"] }
 embedded-io = "0.7"
+embedded-hal = "1.0"
 
 [[bin]]
 name = "blinky"
@@ -23,3 +24,19 @@ path = "src/bin/blinky.rs"
 [[bin]]
 name = "uart_hello"
 path = "src/bin/uart_hello.rs"
+
+[[bin]]
+name = "spi_loopback"
+path = "src/bin/spi_loopback.rs"
+
+[[bin]]
+name = "i2c_scan"
+path = "src/bin/i2c_scan.rs"
+
+[[bin]]
+name = "watchdog"
+path = "src/bin/watchdog.rs"
+
+[[bin]]
+name = "rng"
+path = "src/bin/rng.rs"

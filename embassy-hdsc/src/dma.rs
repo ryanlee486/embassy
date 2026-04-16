@@ -38,7 +38,11 @@ pub(crate) static CHANNEL_WAKERS: [AtomicWaker; 8] = [const { AtomicWaker::new()
 pub(crate) static CHANNEL_COMPLETE: [AtomicBool; 8] = [const { AtomicBool::new(false) }; 8];
 
 fn dma_base(global_ch: usize) -> usize {
-    if global_ch < 4 { DMA1_BASE } else { DMA2_BASE }
+    if global_ch < 4 {
+        DMA1_BASE
+    } else {
+        DMA2_BASE
+    }
 }
 
 fn local_ch(global_ch: usize) -> usize {

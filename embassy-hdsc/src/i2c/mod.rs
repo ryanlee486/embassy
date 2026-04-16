@@ -68,9 +68,9 @@ pub enum I2cError {
 impl embedded_hal::i2c::Error for I2cError {
     fn kind(&self) -> embedded_hal::i2c::ErrorKind {
         match self {
-            I2cError::Nack => embedded_hal::i2c::ErrorKind::NoAcknowledge(
-                embedded_hal::i2c::NoAcknowledgeSource::Unknown,
-            ),
+            I2cError::Nack => {
+                embedded_hal::i2c::ErrorKind::NoAcknowledge(embedded_hal::i2c::NoAcknowledgeSource::Unknown)
+            }
             I2cError::Bus => embedded_hal::i2c::ErrorKind::Bus,
             I2cError::Arbitration => embedded_hal::i2c::ErrorKind::ArbitrationLoss,
         }
@@ -295,12 +295,7 @@ impl<'d, T: Instance> I2c<'d, T> {
         self.generate_stop()
     }
 
-    pub fn blocking_write_read(
-        &mut self,
-        addr: u8,
-        write_data: &[u8],
-        read_data: &mut [u8],
-    ) -> Result<(), I2cError> {
+    pub fn blocking_write_read(&mut self, addr: u8, write_data: &[u8], read_data: &mut [u8]) -> Result<(), I2cError> {
         self.generate_start()?;
         self.send_address(addr, false)?;
         for &byte in write_data {

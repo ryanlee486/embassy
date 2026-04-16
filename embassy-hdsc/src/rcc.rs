@@ -215,7 +215,7 @@ pub(crate) fn init(config: Config) {
         // Enable HSE if needed
         if matches!(config.sysclk_source, SysclkSource::Hse | SysclkSource::Mpll) {
             write_reg8(CMU_XTALCR, 0x00); // XTALCR=0 → enable
-            // Wait for HSE stable
+                                          // Wait for HSE stable
             while (read_reg8(CMU_OSCSTBSR) & 0x08) == 0 {}
         }
 
@@ -276,13 +276,14 @@ pub(crate) fn init(config: Config) {
 /// Enable a peripheral clock by clearing its bit in the specified FCG register.
 /// `fcg_reg` is 0..3 for FCG0..FCG3.
 pub fn enable_peripheral(fcg_reg: u32, bit_mask: u32) {
-    let addr = MSTP_BASE + match fcg_reg {
-        0 => FCG0_OFFSET,
-        1 => FCG1_OFFSET,
-        2 => FCG2_OFFSET,
-        3 => FCG3_OFFSET,
-        _ => core::panic!("invalid FCG register"),
-    };
+    let addr = MSTP_BASE
+        + match fcg_reg {
+            0 => FCG0_OFFSET,
+            1 => FCG1_OFFSET,
+            2 => FCG2_OFFSET,
+            3 => FCG3_OFFSET,
+            _ => core::panic!("invalid FCG register"),
+        };
     unsafe {
         if fcg_reg == 0 {
             fcg0_unlock();
@@ -297,13 +298,14 @@ pub fn enable_peripheral(fcg_reg: u32, bit_mask: u32) {
 
 /// Disable a peripheral clock by setting its bit in the specified FCG register.
 pub fn disable_peripheral(fcg_reg: u32, bit_mask: u32) {
-    let addr = MSTP_BASE + match fcg_reg {
-        0 => FCG0_OFFSET,
-        1 => FCG1_OFFSET,
-        2 => FCG2_OFFSET,
-        3 => FCG3_OFFSET,
-        _ => core::panic!("invalid FCG register"),
-    };
+    let addr = MSTP_BASE
+        + match fcg_reg {
+            0 => FCG0_OFFSET,
+            1 => FCG1_OFFSET,
+            2 => FCG2_OFFSET,
+            3 => FCG3_OFFSET,
+            _ => core::panic!("invalid FCG register"),
+        };
     unsafe {
         if fcg_reg == 0 {
             fcg0_unlock();

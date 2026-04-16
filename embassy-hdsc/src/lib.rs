@@ -17,9 +17,9 @@ pub mod chips;
 #[cfg(hc32f460)]
 pub use chips::hc32f460::{init, interrupt, Peripherals};
 
+pub mod gpio;
 pub mod intc;
 pub mod rcc;
-pub mod gpio;
 
 #[cfg(usart)]
 pub mod usart;

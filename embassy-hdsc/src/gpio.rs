@@ -74,7 +74,11 @@ pub enum Level {
 
 impl From<bool> for Level {
     fn from(val: bool) -> Self {
-        if val { Level::High } else { Level::Low }
+        if val {
+            Level::High
+        } else {
+            Level::Low
+        }
     }
 }
 
@@ -379,9 +383,7 @@ pub struct Flex<'d> {
 
 impl<'d> Flex<'d> {
     pub fn new(pin: Peri<'d, impl GpioPin>) -> Self {
-        Self {
-            pin: pin.into(),
-        }
+        Self { pin: pin.into() }
     }
 
     pub fn set_as_input(&mut self, pull: Pull) {
