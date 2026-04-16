@@ -1,0 +1,15 @@
+[package]
+name = "hc32f460-pac"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+cortex-m = "0.7"
+cortex-m-rt = { version = "0.7", optional = true }
+critical-section = { version = "1.2", optional = true }
+vcell = "0.1"
+
+[features]
+default = ["rt"]
+rt = ["cortex-m-rt/device"]
+critical-section = ["dep:critical-section"]
