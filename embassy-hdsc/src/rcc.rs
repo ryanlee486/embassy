@@ -327,3 +327,7 @@ pub fn hclk_freq() -> u32 {
 pub fn pclk1_freq() -> u32 {
     PCLK1_FREQ.load(Ordering::Relaxed)
 }
+
+pub fn pclk3_freq() -> u32 {
+    PCLK3_FREQ.load(Ordering::Relaxed)
+}

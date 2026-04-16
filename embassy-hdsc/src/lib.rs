@@ -39,6 +39,15 @@ pub mod wdg;
 #[cfg(trng)]
 pub mod rng;
 
+#[cfg(spi)]
+pub mod spi;
+
+#[cfg(i2c)]
+pub mod i2c;
+
+#[cfg(flash_peripheral)]
+pub mod flash;
+
 pub mod crc;
 
 #[cfg(feature = "_time-driver")]
