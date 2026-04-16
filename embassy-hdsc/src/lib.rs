@@ -21,6 +21,9 @@ pub mod intc;
 pub mod rcc;
 pub mod gpio;
 
+#[cfg(usart)]
+pub mod usart;
+
 pub struct Config {
     pub rcc: rcc::Config,
 }

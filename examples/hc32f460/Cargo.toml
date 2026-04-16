@@ -1,0 +1,25 @@
+[package]
+name = "hc32f460-examples"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+embassy-hdsc = { path = "../../embassy-hdsc", features = ["hc32f460", "defmt"] }
+embassy-executor = { path = "../../embassy-executor", features = ["defmt", "platform-cortex-m", "executor-thread"] }
+embassy-time = { path = "../../embassy-time", features = ["defmt"] }
+cortex-m = { version = "0.7", features = ["critical-section-single-core", "inline-asm"] }
+cortex-m-rt = "0.7"
+defmt = "1.0"
+defmt-rtt = "1.0"
+panic-probe = { version = "1.0", features = ["print-defmt"] }
+embedded-io = "0.7"
+
+[[bin]]
+name = "blinky"
+path = "src/bin/blinky.rs"
+
+[[bin]]
+name = "uart_hello"
+path = "src/bin/uart_hello.rs"
