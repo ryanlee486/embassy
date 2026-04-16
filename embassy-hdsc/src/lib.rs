@@ -30,6 +30,17 @@ pub mod dma;
 #[cfg(exti)]
 pub mod exti;
 
+#[cfg(i2s)]
+pub mod i2s;
+
+#[cfg(wdt)]
+pub mod wdg;
+
+#[cfg(trng)]
+pub mod rng;
+
+pub mod crc;
+
 #[cfg(feature = "_time-driver")]
 mod time_driver;
 
