@@ -164,6 +164,10 @@ tick-hz-64_000 = ["embassy-time-driver/tick-hz-64_000"]
 tick-hz-65_536 = ["embassy-time-driver/tick-hz-65_536"]
 ## 80.0kHz Tick Rate
 tick-hz-80_000 = ["embassy-time-driver/tick-hz-80_000"]
+## 93.750kHz Tick Rate (HC32F460 TMRA1 /1024 from 96 MHz PCLK1 — zero drift)
+tick-hz-93_750 = ["embassy-time-driver/tick-hz-93_750"]
+## 97.656kHz Tick Rate (HC32F460 TMRA1 /1024 from 100 MHz PCLK1 — see embassy-time-driver note)
+tick-hz-97_656 = ["embassy-time-driver/tick-hz-97_656"]
 ## 100.0kHz Tick Rate
 tick-hz-100_000 = ["embassy-time-driver/tick-hz-100_000"]
 ## 128.0kHz Tick Rate

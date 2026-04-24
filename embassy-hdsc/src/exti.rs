@@ -87,6 +87,7 @@ pub async fn wait_for_event(line: u8) {
 }
 
 /// EXTI shared interrupt handler. Called from IRQ 128 handler (Int128_Handler).
+#[allow(unused)]
 pub(crate) fn on_interrupt() {
     let pending = read_pending();
 

@@ -24,6 +24,35 @@ const REFRESH_KEY_END: u16 = 0x3210;
 const SR_UDF: u32 = 1 << 16;
 const SR_REF: u32 = 1 << 17;
 
+/// Refresh both watchdog timers (WDT + SWDT) without requiring peripheral
+/// ownership.
+///
+/// This is the fast-path, panic-handler-safe variant of [`Wdt::feed`] /
+/// [`Swdt::feed`] — it bit-bangs the same key sequence directly at the
+/// known `RR` register addresses, so it is callable from contexts where
+/// the `Peri<_>` handles are not available (panic / HardFault handlers,
+/// early `main` before `embassy_hdsc::init()` returns, tight flash
+/// drain-loops inside the deferred logger, …).
+///
+/// When the watchdogs are left disabled in the ICG option bytes the
+/// writes are harmless: the peripherals simply ignore the refresh
+/// sequence.
+///
+/// Both writes per timer are 32-bit (the RR registers accept either
+/// width on this part) and ordered via `write_volatile`, so there is no
+/// need for an explicit `dsb`.
+#[inline]
+pub fn feed_raw() {
+    unsafe {
+        let wdt_rr = (WDT_BASE + WDT_RR_OFFSET) as *mut u32;
+        let swdt_rr = (SWDT_BASE + SWDT_RR_OFFSET) as *mut u32;
+        core::ptr::write_volatile(wdt_rr, REFRESH_KEY_START as u32);
+        core::ptr::write_volatile(wdt_rr, REFRESH_KEY_END as u32);
+        core::ptr::write_volatile(swdt_rr, REFRESH_KEY_START as u32);
+        core::ptr::write_volatile(swdt_rr, REFRESH_KEY_END as u32);
+    }
+}
+
 /// Hardware Watchdog Timer.
 ///
 /// On HC32F460, WDT configuration (period, clock, window) is set via ICG

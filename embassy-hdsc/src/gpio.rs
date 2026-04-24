@@ -2,39 +2,24 @@ use core::convert::Infallible;
 
 use embassy_hal_internal::{Peri, PeripheralType};
 
-// PORT base: 0x4005_3800
-const PORT_BASE: usize = 0x4005_3800;
+use crate::pac::port::RegisterBlock as PortRegs;
 
-// Port data register offsets from PORT_BASE. Each port block is 0x10 bytes:
-// PIDR(2) + pad(2) + PODR(2) + POER(2) + POSR(2) + PORR(2) + POTR(2) + pad(2) = 0x10
-const PORT_A_OFFSET: usize = 0x00;
-const PORT_B_OFFSET: usize = 0x10;
-const PORT_C_OFFSET: usize = 0x20;
-const PORT_D_OFFSET: usize = 0x30;
-const PORT_E_OFFSET: usize = 0x40;
-const PORT_H_OFFSET: usize = 0x50;
-
-// PCR/PFSR register area starts after port data regs + gap
-// From the PAC RegisterBlock: PCRs start after PWPR at offset determined by SVD.
-// PORT_BASE + 0x400 = first PCR register (PCRA0), based on:
-//   6 ports * 0x10 = 0x60, then 0x396 reserved, then PSPCR(2)+pad(2)+PCCR(2)+PINAER(2)+PWPR(2)+pad(2) = 12 bytes
-//   0x60 + 0x396 + 12 = 0x408... let's calculate from the RegisterBlock offsets.
-// Actually from the PAC RegisterBlock layout:
-//   pidrA at offset 0, then each port block = 0x10
-//   After port H block at 0x50: potrh at offset 0x5C, then _reserved36: [u8; 0x0396]
-//   0x5C + 2 (potrh size) + 0x0396 = 0x3F4 → pspcr
-//   0x3F4 + 2 + 2(pad) + 2(pccr) + 2(pinaer) + 2(pwpr) + 2(pad) = 0x3F4 + 12 = 0x400
-//   So PCR registers start at PORT_BASE + 0x400
-const PCR_BASE: usize = PORT_BASE + 0x400;
-// Each pin has a PCR (u16) + PFSR (u16) = 4 bytes per pin
-// Layout: PCRA0, PFSRA0, PCRA1, PFSRA1, ... per port, then next port
-const PCR_STRIDE: usize = 4; // per pin: PCR(2) + PFSR(2)
+// PCR/PFSR layout: each pin has PCR(u16) + PFSR(u16) = 4 bytes.
+// PCRs start at PORT_BASE + 0x400 (pcra0). Ports are contiguous: A, B, C, D, E, H.
+const PCR_START_OFFSET: usize = 0x400;
+const PCR_STRIDE: usize = 4; // per pin
 const PINS_PER_PORT: usize = 16;
 const PORT_STRIDE: usize = PCR_STRIDE * PINS_PER_PORT; // 64 bytes per port
 
-// PWPR register for GPIO unlock/lock
-// From RegisterBlock: after pinaer, before pcr area
-const PWPR_OFFSET: usize = PORT_BASE + 0x3FC;
+#[inline(always)]
+fn port_regs() -> &'static PortRegs {
+    unsafe { &*crate::pac::Port::ptr() }
+}
+
+#[inline(always)]
+fn port_base() -> usize {
+    crate::pac::Port::ptr() as usize
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Port {
@@ -93,16 +78,14 @@ impl From<Level> for bool {
 
 /// Unlock GPIO registers for writing.
 pub fn gpio_unlock() {
-    unsafe {
-        core::ptr::write_volatile(PWPR_OFFSET as *mut u16, 0xA501);
-    }
+    let r = port_regs();
+    r.pwpr().write(|w| unsafe { w.wp().bits(0xA5).we().set_bit() });
 }
 
 /// Lock GPIO registers.
 pub fn gpio_lock() {
-    unsafe {
-        core::ptr::write_volatile(PWPR_OFFSET as *mut u16, 0xA500);
-    }
+    let r = port_regs();
+    r.pwpr().write(|w| unsafe { w.wp().bits(0xA5) });
 }
 
 #[allow(dead_code)]
@@ -115,104 +98,115 @@ pub(crate) fn gpio_lock_raw() {
     gpio_lock();
 }
 
-fn port_data_offset(port: Port) -> usize {
-    match port {
-        Port::A => PORT_A_OFFSET,
-        Port::B => PORT_B_OFFSET,
-        Port::C => PORT_C_OFFSET,
-        Port::D => PORT_D_OFFSET,
-        Port::E => PORT_E_OFFSET,
-        Port::H => PORT_H_OFFSET,
-    }
-}
-
 fn pcr_addr(port: Port, pin: u8) -> *mut u16 {
-    let port_idx = match port {
-        Port::A => 0,
-        Port::B => 1,
-        Port::C => 2,
-        Port::D => 3,
-        Port::E => 4,
-        Port::H => 5,
-    };
-    (PCR_BASE + port_idx * PORT_STRIDE + pin as usize * PCR_STRIDE) as *mut u16
+    let port_idx = port as usize;
+    (port_base() + PCR_START_OFFSET + port_idx * PORT_STRIDE + pin as usize * PCR_STRIDE) as *mut u16
 }
 
 fn pfsr_addr(port: Port, pin: u8) -> *mut u16 {
     (pcr_addr(port, pin) as usize + 2) as *mut u16
 }
 
-fn pidr_addr(port: Port) -> *const u16 {
-    (PORT_BASE + port_data_offset(port)) as *const u16
+/// Drive an output pin high or low using POSR (set) / PORR (reset) registers.
+pub fn set_pin_level(port: Port, pin: u8, high: bool) {
+    let r = port_regs();
+    let val = 1u16 << pin;
+    if high {
+        match port {
+            Port::A => r.posra().write(|w| unsafe { w.bits(val) }),
+            Port::B => r.posrb().write(|w| unsafe { w.bits(val) }),
+            Port::C => r.posrc().write(|w| unsafe { w.bits(val) }),
+            Port::D => r.posrd().write(|w| unsafe { w.bits(val) }),
+            Port::E => r.posre().write(|w| unsafe { w.bits(val) }),
+            Port::H => r.posrh().write(|w| unsafe { w.bits(val) }),
+        };
+    } else {
+        match port {
+            Port::A => r.porra().write(|w| unsafe { w.bits(val) }),
+            Port::B => r.porrb().write(|w| unsafe { w.bits(val) }),
+            Port::C => r.porrc().write(|w| unsafe { w.bits(val) }),
+            Port::D => r.porrd().write(|w| unsafe { w.bits(val) }),
+            Port::E => r.porre().write(|w| unsafe { w.bits(val) }),
+            Port::H => r.porrh().write(|w| unsafe { w.bits(val) }),
+        };
+    }
 }
 
-fn podr_addr(port: Port) -> *mut u16 {
-    (PORT_BASE + port_data_offset(port) + 0x04) as *mut u16
-}
-
-fn posr_addr(port: Port) -> *mut u16 {
-    (PORT_BASE + port_data_offset(port) + 0x08) as *mut u16
-}
-
-fn porr_addr(port: Port) -> *mut u16 {
-    (PORT_BASE + port_data_offset(port) + 0x0A) as *mut u16
-}
-
-#[allow(dead_code)]
-fn poer_addr(port: Port) -> *mut u16 {
-    (PORT_BASE + port_data_offset(port) + 0x06) as *mut u16
+/// Read the current input level of a pin via PIDR.
+pub fn read_pin_level(port: Port, pin: u8) -> bool {
+    let r = port_regs();
+    let pidr = match port {
+        Port::A => r.pidra().read().bits(),
+        Port::B => r.pidrb().read().bits(),
+        Port::C => r.pidrc().read().bits(),
+        Port::D => r.pidrd().read().bits(),
+        Port::E => r.pidre().read().bits(),
+        Port::H => r.pidrh().read().bits(),
+    };
+    pidr & (1u16 << pin) != 0
 }
 
 /// Configure a pin's mode, pull, output type, and alternate function.
+///
+/// Uses individual read-modify-write operations matching Zephyr's LL GPIO driver
+/// to avoid hardware glitches when reconfiguring active peripheral pins.
 pub fn configure_pin(port: Port, pin: u8, mode: Mode, pull: Pull, otype: OutputType) {
     gpio_unlock();
 
     unsafe {
         let pcr = pcr_addr(port, pin);
         let pfsr = pfsr_addr(port, pin);
-        let mut pcr_val: u16 = core::ptr::read_volatile(pcr);
 
-        // POUTE (bit 1): output enable
-        // NOD (bit 2): open drain
-        // PUU (bit 6): pull-up
-        // DDIS (bit 15): digital disable (for analog)
+        // 1. Output type (NOD bit 2)
+        let v = core::ptr::read_volatile(pcr);
+        match otype {
+            OutputType::OpenDrain => core::ptr::write_volatile(pcr, v | (1u16 << 2)),
+            OutputType::PushPull => core::ptr::write_volatile(pcr, v & !(1u16 << 2)),
+        }
 
+        // 2. Pull (PUU bit 6)
+        let v = core::ptr::read_volatile(pcr);
+        match pull {
+            Pull::Up => core::ptr::write_volatile(pcr, v | (1u16 << 6)),
+            Pull::None => core::ptr::write_volatile(pcr, v & !(1u16 << 6)),
+        }
+
+        // 3. Mode (PCR bits)
         match mode {
             Mode::Input => {
-                pcr_val &= !(1 << 1); // POUTE=0, not output
-                pcr_val &= !(1 << 15); // DDIS=0, digital enabled
+                let v = core::ptr::read_volatile(pcr);
+                core::ptr::write_volatile(pcr, v & !((1u16 << 15) | (1u16 << 14) | (1u16 << 1)));
             }
             Mode::Output => {
-                pcr_val |= 1 << 1; // POUTE=1, output enabled
-                pcr_val &= !(1 << 15); // DDIS=0
+                let v = core::ptr::read_volatile(pcr);
+                core::ptr::write_volatile(pcr, v & !((1u16 << 15) | (1u16 << 14) | (1u16 << 9)));
+                let v = core::ptr::read_volatile(pcr);
+                core::ptr::write_volatile(pcr, v | (1u16 << 1)); // POUTE
+                let v = core::ptr::read_volatile(pcr);
+                core::ptr::write_volatile(pcr, (v & !(0x03u16 << 4)) | (2u16 << 4)); // DRV=HIGH
             }
             Mode::Analog => {
-                pcr_val &= !(1 << 1); // POUTE=0
-                pcr_val |= 1 << 15; // DDIS=1, digital disabled
+                let v = core::ptr::read_volatile(pcr);
+                core::ptr::write_volatile(pcr, v | (1u16 << 15)); // DDIS
             }
-            Mode::Alternate(af) => {
-                pcr_val |= 1 << 1; // POUTE=1
-                pcr_val &= !(1 << 15); // DDIS=0
-
-                // Set PFSR: FSEL[5:0] = af, BFE (bit 8) = 1
-                let pfsr_val = (af as u16 & 0x3F) | (1 << 8);
-                core::ptr::write_volatile(pfsr, pfsr_val);
+            Mode::Alternate(_) => {
+                let v = core::ptr::read_volatile(pcr);
+                core::ptr::write_volatile(pcr, v & !(1u16 << 15)); // clear DDIS only
             }
         }
 
-        // Open drain
-        match otype {
-            OutputType::OpenDrain => pcr_val |= 1 << 2,
-            OutputType::PushPull => pcr_val &= !(1 << 2),
+        // 4. Alternate function (PFSR) - only for Alternate mode
+        if let Mode::Alternate(af) = mode {
+            let af_val = af & 0x3F;
+            let v = core::ptr::read_volatile(pfsr);
+            if af & 0x80 != 0 {
+                core::ptr::write_volatile(pfsr, v | (1u16 << 8));
+            } else {
+                core::ptr::write_volatile(pfsr, v & !(1u16 << 8));
+            }
+            let v = core::ptr::read_volatile(pfsr);
+            core::ptr::write_volatile(pfsr, (v & !0x3Fu16) | (af_val as u16));
         }
-
-        // Pull-up
-        match pull {
-            Pull::Up => pcr_val |= 1 << 6,
-            Pull::None => pcr_val &= !(1 << 6),
-        }
-
-        core::ptr::write_volatile(pcr, pcr_val);
     }
 
     gpio_lock();
@@ -258,6 +252,8 @@ impl SealedPin for AnyPin {
 }
 
 impl PeripheralType for AnyPin {}
+
+impl GpioPin for AnyPin {}
 
 macro_rules! impl_pin {
     ($name:ident, $port:expr, $pin_num:expr) => {
@@ -395,8 +391,7 @@ impl<'d> Flex<'d> {
     }
 
     pub fn is_high(&self) -> bool {
-        let pidr = unsafe { core::ptr::read_volatile(pidr_addr(self.pin.port())) };
-        (pidr >> self.pin.pin()) & 1 != 0
+        read_pin_level(self.pin.port(), self.pin.pin())
     }
 
     pub fn is_low(&self) -> bool {
@@ -404,15 +399,11 @@ impl<'d> Flex<'d> {
     }
 
     pub fn set_high(&mut self) {
-        unsafe {
-            core::ptr::write_volatile(posr_addr(self.pin.port()), 1 << self.pin.pin());
-        }
+        set_pin_level(self.pin.port(), self.pin.pin(), true);
     }
 
     pub fn set_low(&mut self) {
-        unsafe {
-            core::ptr::write_volatile(porr_addr(self.pin.port()), 1 << self.pin.pin());
-        }
+        set_pin_level(self.pin.port(), self.pin.pin(), false);
     }
 
     pub fn set_level(&mut self, level: Level) {
@@ -423,7 +414,15 @@ impl<'d> Flex<'d> {
     }
 
     pub fn get_output_level(&self) -> Level {
-        let podr = unsafe { core::ptr::read_volatile(podr_addr(self.pin.port()) as *const u16) };
+        let r = port_regs();
+        let podr = match self.pin.port() {
+            Port::A => r.podra().read().bits(),
+            Port::B => r.podrb().read().bits(),
+            Port::C => r.podrc().read().bits(),
+            Port::D => r.podrd().read().bits(),
+            Port::E => r.podre().read().bits(),
+            Port::H => r.podrh().read().bits(),
+        };
         if (podr >> self.pin.pin()) & 1 != 0 {
             Level::High
         } else {

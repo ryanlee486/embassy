@@ -1,68 +1,34 @@
+use core::future::poll_fn;
 use core::marker::PhantomData;
+use core::task::Poll;
 
 use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_sync::waitqueue::AtomicWaker;
 
 use crate::gpio::{self, GpioPin, Mode, OutputType, Pull};
+use crate::pac::i2c1::RegisterBlock;
+use crate::pac::interrupt_source;
 use crate::rcc;
 
-const CR1_OFFSET: usize = 0x00;
-const SR_OFFSET: usize = 0x1C;
-const CLR_OFFSET: usize = 0x20;
-const DTR_OFFSET: usize = 0x24;
-const DRR_OFFSET: usize = 0x28;
-const CCR_OFFSET: usize = 0x2C;
-const FLTR_OFFSET: usize = 0x30;
-
-// CR1 bits
-const CR1_PE: u32 = 1 << 0;
-const CR1_RESTART: u32 = 1 << 7;
-const CR1_START: u32 = 1 << 8;
-const CR1_STOP: u32 = 1 << 9;
-const CR1_ACK: u32 = 1 << 10;
-const CR1_SWRST: u32 = 1 << 15;
-
-// SR bits
-const SR_STARTF: u32 = 1 << 0;
-const SR_TENDF: u32 = 1 << 3;
-const SR_STOPF: u32 = 1 << 4;
-const SR_RFULLF: u32 = 1 << 6;
-const SR_ARLOF: u32 = 1 << 9;
-const SR_NACKF: u32 = 1 << 12;
-
-// CLR bits (same positions as SR)
-const CLR_STARTFCLR: u32 = 1 << 0;
-const CLR_TENDFCLR: u32 = 1 << 3;
-const CLR_STOPFCLR: u32 = 1 << 4;
-const CLR_RFULLFCLR: u32 = 1 << 6;
-const CLR_ARLOFCLR: u32 = 1 << 9;
-const CLR_NACKFCLR: u32 = 1 << 12;
-
-// FLTR: enable analog noise filter
-const FLTR_ANFEN: u32 = 1 << 5;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Speed {
-    Standard100k,
-    Fast400k,
-}
-
 pub struct Config {
-    pub speed: Speed,
+    /// I2C bus frequency in Hz.
+    pub frequency_hz: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
-            speed: Speed::Standard100k,
+            frequency_hz: 100_000,
         }
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub enum I2cError {
     Nack,
     Bus,
     Arbitration,
+    InvalidSpeed,
 }
 
 impl embedded_hal::i2c::Error for I2cError {
@@ -73,6 +39,7 @@ impl embedded_hal::i2c::Error for I2cError {
             }
             I2cError::Bus => embedded_hal::i2c::ErrorKind::Bus,
             I2cError::Arbitration => embedded_hal::i2c::ErrorKind::ArbitrationLoss,
+            I2cError::InvalidSpeed => embedded_hal::i2c::ErrorKind::Other,
         }
     }
 }
@@ -81,260 +48,767 @@ pub(crate) trait SealedInstance {
     fn base_addr() -> u32;
     fn fcg_reg() -> u32;
     fn fcg_bit() -> u32;
+    fn index() -> usize;
+    fn rxi_source() -> u32;
+    fn txi_source() -> u32;
+    fn tei_source() -> u32;
+    fn eei_source() -> u32;
+    fn rxi_irq() -> u16;
+    fn txi_irq() -> u16;
+    fn tei_irq() -> u16;
+    fn eei_irq() -> u16;
 }
 
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType + 'static {}
 
+/// Type-safe SDA pin trait. Carries the alternate-function number.
+pub trait SdaPin<T: Instance>: GpioPin {
+    fn af() -> u8;
+}
+
+/// Type-safe SCL pin trait.
+pub trait SclPin<T: Instance>: GpioPin {
+    fn af() -> u8;
+}
+
 macro_rules! impl_i2c {
-    ($name:ident, $base:expr, $fcg_reg:expr, $fcg_bit:expr) => {
+    ($name:ident, $base:expr, $fcg_reg:expr, $fcg_bit:expr, $idx:expr,
+     $rxi:expr, $txi:expr, $tei:expr, $eei:expr,
+     $rxi_irq:expr, $txi_irq:expr, $tei_irq:expr, $eei_irq:expr) => {
         impl SealedInstance for crate::chips::hc32f460::peripherals::$name {
-            fn base_addr() -> u32 {
-                $base
-            }
-            fn fcg_reg() -> u32 {
-                $fcg_reg
-            }
-            fn fcg_bit() -> u32 {
-                $fcg_bit
-            }
+            fn base_addr() -> u32 { $base }
+            fn fcg_reg() -> u32 { $fcg_reg }
+            fn fcg_bit() -> u32 { $fcg_bit }
+            fn index() -> usize { $idx }
+            fn rxi_source() -> u32 { $rxi }
+            fn txi_source() -> u32 { $txi }
+            fn tei_source() -> u32 { $tei }
+            fn eei_source() -> u32 { $eei }
+            fn rxi_irq() -> u16 { $rxi_irq }
+            fn txi_irq() -> u16 { $txi_irq }
+            fn tei_irq() -> u16 { $tei_irq }
+            fn eei_irq() -> u16 { $eei_irq }
         }
         impl Instance for crate::chips::hc32f460::peripherals::$name {}
     };
 }
 
-impl_i2c!(I2C1, 0x4004_E000, 1, 20);
-impl_i2c!(I2C3, 0x4004_E800, 1, 22);
+macro_rules! impl_i2c_pin {
+    (sda, $pin:ident, $i2c:ident, $af:expr) => {
+        impl SdaPin<crate::chips::hc32f460::peripherals::$i2c>
+            for crate::chips::hc32f460::peripherals::$pin
+        {
+            fn af() -> u8 { $af }
+        }
+    };
+    (scl, $pin:ident, $i2c:ident, $af:expr) => {
+        impl SclPin<crate::chips::hc32f460::peripherals::$i2c>
+            for crate::chips::hc32f460::peripherals::$pin
+        {
+            fn af() -> u8 { $af }
+        }
+    };
+}
 
+// Peripheral instances with dedicated INTC IRQ assignments
+impl_i2c!(I2C1, 0x4004_E000, 1, 4, 0,
+    interrupt_source::I2C1_RXI, interrupt_source::I2C1_TXI,
+    interrupt_source::I2C1_TEI, interrupt_source::I2C1_EEI,
+    20, 21, 22, 23);
+impl_i2c!(I2C3, 0x4004_E800, 1, 6, 1,
+    interrupt_source::I2C3_RXI, interrupt_source::I2C3_TXI,
+    interrupt_source::I2C3_TEI, interrupt_source::I2C3_EEI,
+    26, 27, 28, 29);
+
+// Pin-AF mappings from HC32F460 datasheet / pinctrl DTS
+impl_i2c_pin!(scl, PC4,  I2C1, 49);
+impl_i2c_pin!(scl, PC0,  I2C1, 49);
+impl_i2c_pin!(scl, PA15, I2C1, 49);
+impl_i2c_pin!(sda, PC5,  I2C1, 48);
+impl_i2c_pin!(sda, PC1,  I2C1, 48);
+impl_i2c_pin!(sda, PC10, I2C1, 48);
+impl_i2c_pin!(scl, PB8,  I2C3, 49);
+impl_i2c_pin!(scl, PE15, I2C3, 49);
+impl_i2c_pin!(sda, PB9,  I2C3, 48);
+impl_i2c_pin!(sda, PB10, I2C3, 48);
+
+static I2C_WAKERS: [AtomicWaker; 2] = [const { AtomicWaker::new() }; 2];
+
+fn on_i2c_interrupt(base: u32, index: usize) {
+    let r = regs_from_base(base);
+    r.cr2().write(|w| unsafe { w.bits(0) });
+    I2C_WAKERS[index].wake();
+}
+
+fn regs_from_base(base: u32) -> &'static RegisterBlock {
+    unsafe { &*(base as *const RegisterBlock) }
+}
+
+// ---- Interrupt handler types ----
+
+pub struct RxInterruptHandler<T: Instance> { _phantom: PhantomData<T> }
+pub struct TxInterruptHandler<T: Instance> { _phantom: PhantomData<T> }
+pub struct TeiInterruptHandler<T: Instance> { _phantom: PhantomData<T> }
+pub struct EeiInterruptHandler<T: Instance> { _phantom: PhantomData<T> }
+
+impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I> for RxInterruptHandler<T> {
+    unsafe fn on_interrupt() { on_i2c_interrupt(T::base_addr(), T::index()); }
+}
+impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I> for TxInterruptHandler<T> {
+    unsafe fn on_interrupt() { on_i2c_interrupt(T::base_addr(), T::index()); }
+}
+impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I> for TeiInterruptHandler<T> {
+    unsafe fn on_interrupt() { on_i2c_interrupt(T::base_addr(), T::index()); }
+}
+impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I> for EeiInterruptHandler<T> {
+    unsafe fn on_interrupt() { on_i2c_interrupt(T::base_addr(), T::index()); }
+}
+
+// ---- CCR computation ----
+
+fn compute_ccr(pclk3: u32, target_freq: u32) -> Option<u32> {
+    if target_freq == 0 || pclk3 == 0 {
+        return None;
+    }
+
+    let scl_cnt: u32 = 5;
+    let dfnsum: u32 = 0;
+    let max_scl_sum: u32 = 31 * 2;
+
+    let mut presc: u32 = 0;
+    while presc < 8 {
+        let divsum: u32 = if presc == 0 { 3 } else { 2 };
+        let clkdiv = 1u32 << presc;
+        let i2c_clk = pclk3 / clkdiv;
+        let period = i2c_clk / target_freq;
+        let overhead = 2 * divsum + 2 * dfnsum + scl_cnt;
+
+        if period <= overhead {
+            presc += 1;
+            continue;
+        }
+
+        let scl_high = period - overhead;
+        if scl_high > max_scl_sum {
+            presc += 1;
+            continue;
+        }
+
+        let shighw = scl_high / 2;
+        let sloww = scl_high - shighw;
+        return Some(sloww | (shighw << 8) | (presc << 16));
+    }
+
+    None
+}
+
+// ---- I2C driver ----
+
+#[allow(dead_code)]
 pub struct I2c<'d, T: Instance> {
     _phantom: PhantomData<&'d mut T>,
     base: u32,
-}
-
-/// Compute the CCR register value for the desired I2C clock speed.
-///
-/// The SCL frequency is: PCLK3 / ((SLOWW + 1 + SHIGHW + 1) * 2^FREQ).
-fn compute_ccr(pclk3: u32, target_freq: u32) -> u32 {
-    let total = pclk3 / target_freq;
-    let mut freq_div: u32 = 0;
-    while freq_div < 7 {
-        let periods = total >> freq_div;
-        if periods <= 64 {
-            break;
-        }
-        freq_div += 1;
-    }
-    let periods = (total >> freq_div).max(2).min(64);
-    let half = periods / 2;
-    let other = periods - half;
-    let sloww = half.saturating_sub(1).min(31);
-    let shighw = other.saturating_sub(1).min(31);
-    sloww | (shighw << 8) | (freq_div << 16)
+    ccr: u32,
+    scl_port: gpio::Port,
+    scl_pin: u8,
+    sda_port: gpio::Port,
+    sda_pin: u8,
+    scl_af: u8,
+    sda_af: u8,
 }
 
 impl<'d, T: Instance> I2c<'d, T> {
-    pub fn new(
+    #[inline(always)]
+    fn regs(&self) -> &RegisterBlock {
+        regs_from_base(self.base)
+    }
+
+    /// Create a fully-configured I2C master.
+    ///
+    /// Pin AF values are resolved automatically from the pin traits.
+    /// Pass `Some(priority)` to wire INTC/NVIC for interrupt-driven operation.
+    pub fn new<SDA: SdaPin<T>, SCL: SclPin<T>>(
         _i2c: Peri<'d, T>,
-        sda_pin: Peri<'_, impl GpioPin>,
-        scl_pin: Peri<'_, impl GpioPin>,
-        sda_af: u8,
-        scl_af: u8,
+        sda_pin: Peri<'_, SDA>,
+        scl_pin: Peri<'_, SCL>,
         config: Config,
-    ) -> Self {
+        irq_priority: Option<u8>,
+    ) -> Result<Self, I2cError> {
         let base = T::base_addr();
+        let sda_af = SDA::af();
+        let scl_af = SCL::af();
+
+        let ccr = compute_ccr(rcc::pclk3_freq(), config.frequency_hz)
+            .ok_or(I2cError::InvalidSpeed)?;
 
         rcc::enable_peripheral(T::fcg_reg(), 1 << T::fcg_bit());
 
-        gpio::configure_pin(
-            scl_pin.port(),
-            scl_pin.pin(),
-            Mode::Alternate(scl_af),
-            Pull::Up,
-            OutputType::OpenDrain,
-        );
-        gpio::configure_pin(
-            sda_pin.port(),
-            sda_pin.pin(),
-            Mode::Alternate(sda_af),
-            Pull::Up,
-            OutputType::OpenDrain,
-        );
+        let scl_port = scl_pin.port();
+        let scl_num = scl_pin.pin();
+        let sda_port = sda_pin.port();
+        let sda_num = sda_pin.pin();
+
+        // I2C bus recovery: clock SCL 9 times to release a stuck slave.
+        gpio::configure_pin(scl_port, scl_num, Mode::Output, Pull::Up, OutputType::PushPull);
+        gpio::configure_pin(sda_port, sda_num, Mode::Input, Pull::Up, OutputType::PushPull);
+        gpio::set_pin_level(scl_port, scl_num, true);
+        cortex_m::asm::delay(500);
+
+        for _ in 0..9 {
+            gpio::set_pin_level(scl_port, scl_num, false);
+            cortex_m::asm::delay(500);
+            gpio::set_pin_level(scl_port, scl_num, true);
+            cortex_m::asm::delay(500);
+            if gpio::read_pin_level(sda_port, sda_num) {
+                break;
+            }
+        }
+
+        gpio::configure_pin(sda_port, sda_num, Mode::Output, Pull::Up, OutputType::PushPull);
+        gpio::set_pin_level(sda_port, sda_num, false);
+        cortex_m::asm::delay(500);
+        gpio::set_pin_level(scl_port, scl_num, true);
+        cortex_m::asm::delay(500);
+        gpio::set_pin_level(sda_port, sda_num, true);
+        cortex_m::asm::delay(500);
+
+        gpio::configure_pin(scl_port, scl_num, Mode::Alternate(scl_af), Pull::Up, OutputType::OpenDrain);
+        gpio::configure_pin(sda_port, sda_num, Mode::Alternate(sda_af), Pull::Up, OutputType::OpenDrain);
 
         let i2c = Self {
             _phantom: PhantomData,
             base,
+            ccr,
+            scl_port,
+            scl_pin: scl_num,
+            sda_port,
+            sda_pin: sda_num,
+            scl_af,
+            sda_af,
         };
 
-        // Software reset then disable
-        i2c.write_reg(CR1_OFFSET, CR1_SWRST);
-        i2c.write_reg(CR1_OFFSET, 0);
+        let r = i2c.regs();
+        r.cr1().write(|w| unsafe { w.bits(0) });
+        r.cr1().write(|w| w.swrst().set_bit());
+        r.cr1().write(|w| unsafe { w.bits(0) });
+        r.cr3().write(|w| unsafe { w.bits(0) });
+        r.fltr().write(|w| w.anfen().set_bit());
 
-        let target = match config.speed {
-            Speed::Standard100k => 100_000,
-            Speed::Fast400k => 400_000,
-        };
-        i2c.write_reg(CCR_OFFSET, compute_ccr(rcc::pclk3_freq(), target));
+        if let Some(prio) = irq_priority {
+            unsafe {
+                crate::intc::irq_setup(T::rxi_irq(), T::rxi_source(), prio);
+                crate::intc::irq_setup(T::txi_irq(), T::txi_source(), prio);
+                crate::intc::irq_setup(T::tei_irq(), T::tei_source(), prio);
+                crate::intc::irq_setup(T::eei_irq(), T::eei_source(), prio);
+            }
+        }
 
-        // Enable analog noise filter
-        i2c.write_reg(FLTR_OFFSET, FLTR_ANFEN);
+        Ok(i2c)
+    }
 
-        // Enable: PE + RESTART + ACK
-        i2c.write_reg(CR1_OFFSET, CR1_PE | CR1_RESTART | CR1_ACK);
+    fn bus_init(&self) {
+        let r = self.regs();
+        r.cr1().modify(|_, w| w.swrst().clear_bit());
+        r.cr1().modify(|_, w| w.pe().clear_bit());
+        r.cr1().modify(|_, w| w.swrst().set_bit());
+        r.cr1().modify(|_, w| w.pe().set_bit());
+        r.cr3().modify(|_, w| w.facken().clear_bit());
+        r.cr1().modify(|_, w| w.ack().clear_bit());
+        r.ccr().write(|w| unsafe { w.bits(self.ccr) });
+        r.fltr().write(|w| w.anfen().set_bit());
+        r.cr1().modify(|_, w| w.swrst().clear_bit());
+    }
 
-        i2c
+    /// Yield in the polling loop. The interrupt infrastructure
+    /// is wired but the blocking API uses pure polling (no CR2 IE bit
+    /// manipulation) to avoid ISR/transfer interference.
+    #[inline(always)]
+    fn wait_event(&self) {
+        cortex_m::asm::nop();
+    }
+
+    #[inline(always)]
+    fn wait_tx_event(&self) {
+        cortex_m::asm::nop();
+    }
+
+    #[inline(always)]
+    fn wait_rx_event(&self) {
+        cortex_m::asm::nop();
+    }
+
+    #[allow(dead_code)]
+    fn gpio_bus_recovery(&self) {
+        gpio::configure_pin(self.scl_port, self.scl_pin, gpio::Mode::Output, gpio::Pull::Up, gpio::OutputType::PushPull);
+        gpio::set_pin_level(self.scl_port, self.scl_pin, true);
+        cortex_m::asm::delay(500);
+
+        for _ in 0..9 {
+            gpio::set_pin_level(self.scl_port, self.scl_pin, false);
+            cortex_m::asm::delay(500);
+            gpio::set_pin_level(self.scl_port, self.scl_pin, true);
+            cortex_m::asm::delay(500);
+            if gpio::read_pin_level(self.sda_port, self.sda_pin) {
+                break;
+            }
+        }
+
+        gpio::configure_pin(self.sda_port, self.sda_pin, gpio::Mode::Output, gpio::Pull::Up, gpio::OutputType::PushPull);
+        gpio::set_pin_level(self.sda_port, self.sda_pin, false);
+        cortex_m::asm::delay(500);
+        gpio::set_pin_level(self.scl_port, self.scl_pin, true);
+        cortex_m::asm::delay(500);
+        gpio::set_pin_level(self.sda_port, self.sda_pin, true);
+        cortex_m::asm::delay(500);
+
+        gpio::configure_pin(self.scl_port, self.scl_pin, gpio::Mode::Alternate(self.scl_af), gpio::Pull::Up, gpio::OutputType::OpenDrain);
+        gpio::configure_pin(self.sda_port, self.sda_pin, gpio::Mode::Alternate(self.sda_af), gpio::Pull::Up, gpio::OutputType::OpenDrain);
+    }
+
+    pub fn dump_regs(&self) -> (u32, u32, u32, u32, u32) {
+        let r = self.regs();
+        (
+            r.cr1().read().bits(),
+            r.cr3().read().bits(),
+            r.sr().read().bits(),
+            r.ccr().read().bits(),
+            r.fltr().read().bits(),
+        )
+    }
+
+    fn bus_finish(&self) {
+        let r = self.regs();
+        r.cr2().write(|w| unsafe { w.bits(0) });
+        r.cr1().modify(|_, w| w.pe().clear_bit());
     }
 
     fn check_errors(&self) -> Result<(), I2cError> {
-        let sr = self.read_reg(SR_OFFSET);
-        if sr & SR_ARLOF != 0 {
-            self.write_reg(CLR_OFFSET, CLR_ARLOFCLR);
+        let sr = self.regs().sr().read();
+        if sr.arlof().bit() {
+            self.regs().clr().write(|w| w.arlofclr().set_bit());
             return Err(I2cError::Arbitration);
         }
-        if sr & SR_NACKF != 0 {
-            self.write_reg(CLR_OFFSET, CLR_NACKFCLR);
+        if sr.nackf().bit() {
+            self.regs().clr().write(|w| w.nackfclr().set_bit());
             return Err(I2cError::Nack);
         }
         Ok(())
     }
 
     fn generate_start(&self) -> Result<(), I2cError> {
-        self.modify_cr1(|v| v | CR1_START);
+        let r = self.regs();
+        if r.cr1().read().stop().bit() {
+            r.cr1().modify(|_, w| w.stop().clear_bit());
+        }
+        r.clr().write(|w| w.startfclr().set_bit());
+        r.cr1().modify(|_, w| w.start().set_bit());
+
         let mut timeout = 100_000u32;
-        while self.read_reg(SR_OFFSET) & SR_STARTF == 0 {
+        while !r.sr().read().startf().bit() {
             self.check_errors()?;
             timeout -= 1;
-            if timeout == 0 {
-                return Err(I2cError::Bus);
-            }
+            if timeout == 0 { return Err(I2cError::Bus); }
+            self.wait_event();
         }
-        self.write_reg(CLR_OFFSET, CLR_STARTFCLR);
+        r.clr().write(|w| w.startfclr().set_bit());
         Ok(())
     }
 
-    fn send_address(&self, addr: u8, read: bool) -> Result<(), I2cError> {
-        let byte = (addr << 1) | if read { 1 } else { 0 };
-        self.write_dtr(byte);
+    fn generate_restart(&self) -> Result<(), I2cError> {
+        let r = self.regs();
+        r.clr().write(|w| w.startfclr().set_bit());
+        r.cr1().modify(|_, w| w.restart().set_bit());
+
         let mut timeout = 100_000u32;
-        while self.read_reg(SR_OFFSET) & SR_TENDF == 0 {
+        while !r.sr().read().startf().bit() {
             self.check_errors()?;
             timeout -= 1;
-            if timeout == 0 {
-                return Err(I2cError::Bus);
-            }
+            if timeout == 0 { return Err(I2cError::Bus); }
+            self.wait_event();
+        }
+        r.clr().write(|w| w.startfclr().set_bit());
+        Ok(())
+    }
+
+    fn send_address_write(&self, addr: u8) -> Result<(), I2cError> {
+        let byte = (addr << 1) | 0;
+        self.regs().dtr().write(|w| unsafe { w.dt().bits(byte) });
+        let mut timeout = 100_000u32;
+        while !self.regs().sr().read().tendf().bit() {
+            self.check_errors()?;
+            timeout -= 1;
+            if timeout == 0 { return Err(I2cError::Bus); }
+            self.wait_tx_event();
         }
         self.check_errors()?;
-        self.write_reg(CLR_OFFSET, CLR_TENDFCLR);
+        self.regs().clr().write(|w| w.tendfclr().set_bit());
+        Ok(())
+    }
+
+    fn send_address_read(&self, addr: u8) -> Result<(), I2cError> {
+        let r = self.regs();
+
+        let byte = (addr << 1) | 1;
+        r.dtr().write(|w| unsafe { w.dt().bits(byte) });
+        let mut timeout = 100_000u32;
+        loop {
+            let sr = r.sr().read();
+            if sr.tendf().bit() || sr.rfullf().bit() {
+                break;
+            }
+            self.check_errors()?;
+            timeout -= 1;
+            if timeout == 0 { return Err(I2cError::Bus); }
+            cortex_m::asm::nop();
+        }
+        self.check_errors()?;
+        if r.sr().read().tendf().bit() {
+            r.clr().write(|w| w.tendfclr().set_bit());
+        }
         Ok(())
     }
 
     fn send_byte(&self, byte: u8) -> Result<(), I2cError> {
-        self.write_dtr(byte);
+        let r = self.regs();
         let mut timeout = 100_000u32;
-        while self.read_reg(SR_OFFSET) & SR_TENDF == 0 {
+        while !r.sr().read().temptyf().bit() {
             self.check_errors()?;
             timeout -= 1;
-            if timeout == 0 {
-                return Err(I2cError::Bus);
-            }
+            if timeout == 0 { return Err(I2cError::Bus); }
+            self.wait_tx_event();
         }
-        self.check_errors()?;
-        self.write_reg(CLR_OFFSET, CLR_TENDFCLR);
+        r.dtr().write(|w| unsafe { w.dt().bits(byte) });
+        Ok(())
+    }
+
+    fn wait_tx_complete(&self) -> Result<(), I2cError> {
+        let r = self.regs();
+        let mut timeout = 100_000u32;
+        while !r.sr().read().tendf().bit() {
+            self.check_errors()?;
+            timeout -= 1;
+            if timeout == 0 { return Err(I2cError::Bus); }
+            self.wait_tx_event();
+        }
+        r.clr().write(|w| w.tendfclr().set_bit());
         Ok(())
     }
 
     fn recv_byte(&self, ack: bool) -> Result<u8, I2cError> {
+        let r = self.regs();
         if !ack {
-            self.modify_cr1(|v| v & !CR1_ACK);
+            r.cr1().modify(|_, w| w.ack().set_bit());
         }
         let mut timeout = 100_000u32;
-        while self.read_reg(SR_OFFSET) & SR_RFULLF == 0 {
+        while !r.sr().read().rfullf().bit() {
             self.check_errors()?;
             timeout -= 1;
-            if timeout == 0 {
-                return Err(I2cError::Bus);
-            }
+            if timeout == 0 { return Err(I2cError::Bus); }
+            self.wait_rx_event();
         }
-        let byte = self.read_drr();
-        self.write_reg(CLR_OFFSET, CLR_RFULLFCLR);
+        let byte = r.drr().read().dr().bits();
         if !ack {
-            self.modify_cr1(|v| v | CR1_ACK);
+            r.cr1().modify(|_, w| w.ack().clear_bit());
         }
         Ok(byte)
     }
 
     fn generate_stop(&self) -> Result<(), I2cError> {
-        self.modify_cr1(|v| v | CR1_STOP);
+        let r = self.regs();
+        r.cr1().modify(|_, w| w.stop().set_bit());
         let mut timeout = 100_000u32;
-        while self.read_reg(SR_OFFSET) & SR_STOPF == 0 {
+        while !r.sr().read().stopf().bit() {
             timeout -= 1;
-            if timeout == 0 {
-                return Err(I2cError::Bus);
-            }
+            if timeout == 0 { return Err(I2cError::Bus); }
+            self.wait_event();
         }
-        self.write_reg(CLR_OFFSET, CLR_STOPFCLR);
+        r.clr().write(|w| w.stopfclr().set_bit());
         Ok(())
     }
 
     pub fn blocking_write(&mut self, addr: u8, data: &[u8]) -> Result<(), I2cError> {
+        self.bus_init();
         self.generate_start()?;
-        self.send_address(addr, false)?;
+        self.send_address_write(addr)?;
         for &byte in data {
             self.send_byte(byte)?;
         }
-        self.generate_stop()
+        self.wait_tx_complete()?;
+        self.generate_stop()?;
+        self.bus_finish();
+        Ok(())
     }
 
     pub fn blocking_read(&mut self, addr: u8, data: &mut [u8]) -> Result<(), I2cError> {
+        self.bus_init();
         let len = data.len();
+        if len == 1 {
+            self.regs().cr1().modify(|_, w| w.ack().set_bit());
+        }
         self.generate_start()?;
-        self.send_address(addr, true)?;
+        self.send_address_read(addr)?;
         for (i, byte) in data.iter_mut().enumerate() {
             let last = i == len - 1;
             *byte = self.recv_byte(!last)?;
         }
-        self.generate_stop()
+        self.generate_stop()?;
+        self.bus_finish();
+        Ok(())
     }
 
     pub fn blocking_write_read(&mut self, addr: u8, write_data: &[u8], read_data: &mut [u8]) -> Result<(), I2cError> {
+        self.bus_init();
         self.generate_start()?;
-        self.send_address(addr, false)?;
+        self.send_address_write(addr)?;
         for &byte in write_data {
             self.send_byte(byte)?;
         }
-        // Repeated start
+        self.wait_tx_complete()?;
         let read_len = read_data.len();
-        self.generate_start()?;
-        self.send_address(addr, true)?;
+        self.generate_restart()?;
+        if read_len == 1 {
+            self.regs().cr1().modify(|_, w| w.ack().set_bit());
+        }
+        self.send_address_read(addr)?;
         for (i, byte) in read_data.iter_mut().enumerate() {
             let last = i == read_len - 1;
             *byte = self.recv_byte(!last)?;
         }
-        self.generate_stop()
+        self.generate_stop()?;
+        self.bus_finish();
+        Ok(())
     }
 
-    fn modify_cr1(&self, f: impl FnOnce(u32) -> u32) {
-        let val = self.read_reg(CR1_OFFSET);
-        self.write_reg(CR1_OFFSET, f(val));
+    // ---- Async primitives ----
+
+    /// Core async wait: registers waker, enables the relevant interrupt(s),
+    /// then yields until `check()` returns true or an error is detected.
+    async fn async_wait_flag(
+        &self,
+        check: impl Fn() -> bool,
+        enable_irq: impl Fn(),
+    ) -> Result<(), I2cError> {
+        poll_fn(|cx| {
+            if check() { return Poll::Ready(Ok(())); }
+            if let Err(e) = self.check_errors() { return Poll::Ready(Err(e)); }
+            I2C_WAKERS[T::index()].register(cx.waker());
+            enable_irq();
+            if check() { return Poll::Ready(Ok(())); }
+            if let Err(e) = self.check_errors() { return Poll::Ready(Err(e)); }
+            Poll::Pending
+        }).await
     }
 
-    #[inline(always)]
-    fn read_reg(&self, offset: usize) -> u32 {
-        unsafe { core::ptr::read_volatile((self.base as usize + offset) as *const u32) }
+    async fn async_generate_start(&self) -> Result<(), I2cError> {
+        let r = self.regs();
+        if r.cr1().read().stop().bit() {
+            r.cr1().modify(|_, w| w.stop().clear_bit());
+        }
+        r.clr().write(|w| w.startfclr().set_bit());
+        r.cr1().modify(|_, w| w.start().set_bit());
+        self.async_wait_flag(
+            || self.regs().sr().read().startf().bit(),
+            || { self.regs().cr2().modify(|_, w| w.startie().set_bit()); },
+        ).await?;
+        r.clr().write(|w| w.startfclr().set_bit());
+        Ok(())
     }
 
-    #[inline(always)]
-    fn write_reg(&self, offset: usize, val: u32) {
-        unsafe { core::ptr::write_volatile((self.base as usize + offset) as *mut u32, val) }
+    async fn async_generate_restart(&self) -> Result<(), I2cError> {
+        let r = self.regs();
+        r.clr().write(|w| w.startfclr().set_bit());
+        r.cr1().modify(|_, w| w.restart().set_bit());
+        self.async_wait_flag(
+            || self.regs().sr().read().startf().bit(),
+            || { self.regs().cr2().modify(|_, w| w.startie().set_bit()); },
+        ).await?;
+        r.clr().write(|w| w.startfclr().set_bit());
+        Ok(())
     }
 
-    #[inline(always)]
-    fn write_dtr(&self, val: u8) {
-        unsafe { core::ptr::write_volatile((self.base as usize + DTR_OFFSET) as *mut u8, val) }
+    async fn async_send_address_write(&self, addr: u8) -> Result<(), I2cError> {
+        let byte = (addr << 1) | 0;
+        self.regs().dtr().write(|w| unsafe { w.dt().bits(byte) });
+        self.async_wait_flag(
+            || self.regs().sr().read().tendf().bit(),
+            || { self.regs().cr2().modify(|_, w| w.tendie().set_bit()); },
+        ).await?;
+        self.check_errors()?;
+        self.regs().clr().write(|w| w.tendfclr().set_bit());
+        Ok(())
     }
 
-    #[inline(always)]
-    fn read_drr(&self) -> u8 {
-        unsafe { core::ptr::read_volatile((self.base as usize + DRR_OFFSET) as *const u8) }
+    async fn async_send_address_read(&self, addr: u8) -> Result<(), I2cError> {
+        let r = self.regs();
+        let byte = (addr << 1) | 1;
+        r.dtr().write(|w| unsafe { w.dt().bits(byte) });
+        self.async_wait_flag(
+            || {
+                let sr = self.regs().sr().read();
+                sr.tendf().bit() || sr.rfullf().bit()
+            },
+            || {
+                self.regs().cr2().modify(|_, w| w.tendie().set_bit().rfullie().set_bit());
+            },
+        ).await?;
+        self.check_errors()?;
+        if r.sr().read().tendf().bit() {
+            r.clr().write(|w| w.tendfclr().set_bit());
+        }
+        Ok(())
+    }
+
+    async fn async_send_byte(&self, byte: u8) -> Result<(), I2cError> {
+        let r = self.regs();
+        self.async_wait_flag(
+            || self.regs().sr().read().temptyf().bit(),
+            || { self.regs().cr2().modify(|_, w| w.temptyie().set_bit()); },
+        ).await?;
+        r.dtr().write(|w| unsafe { w.dt().bits(byte) });
+        Ok(())
+    }
+
+    async fn async_wait_tx_complete(&self) -> Result<(), I2cError> {
+        self.async_wait_flag(
+            || self.regs().sr().read().tendf().bit(),
+            || { self.regs().cr2().modify(|_, w| w.tendie().set_bit()); },
+        ).await?;
+        self.regs().clr().write(|w| w.tendfclr().set_bit());
+        Ok(())
+    }
+
+    async fn async_recv_byte(&self, ack: bool) -> Result<u8, I2cError> {
+        let r = self.regs();
+        if !ack {
+            r.cr1().modify(|_, w| w.ack().set_bit());
+        }
+        self.async_wait_flag(
+            || self.regs().sr().read().rfullf().bit(),
+            || { self.regs().cr2().modify(|_, w| w.rfullie().set_bit()); },
+        ).await?;
+        let byte = r.drr().read().dr().bits();
+        if !ack {
+            r.cr1().modify(|_, w| w.ack().clear_bit());
+        }
+        Ok(byte)
+    }
+
+    async fn async_generate_stop(&self) -> Result<(), I2cError> {
+        let r = self.regs();
+        r.cr1().modify(|_, w| w.stop().set_bit());
+        self.async_wait_flag(
+            || self.regs().sr().read().stopf().bit(),
+            || { self.regs().cr2().modify(|_, w| w.stopie().set_bit()); },
+        ).await?;
+        r.clr().write(|w| w.stopfclr().set_bit());
+        Ok(())
+    }
+
+    // ---- Public async API ----
+
+    pub async fn async_write(&mut self, addr: u8, data: &[u8]) -> Result<(), I2cError> {
+        self.bus_init();
+        self.async_generate_start().await?;
+        self.async_send_address_write(addr).await?;
+        for &byte in data {
+            self.async_send_byte(byte).await?;
+        }
+        self.async_wait_tx_complete().await?;
+        self.async_generate_stop().await?;
+        self.bus_finish();
+        Ok(())
+    }
+
+    pub async fn async_read(&mut self, addr: u8, data: &mut [u8]) -> Result<(), I2cError> {
+        self.bus_init();
+        let len = data.len();
+        if len == 1 {
+            self.regs().cr1().modify(|_, w| w.ack().set_bit());
+        }
+        self.async_generate_start().await?;
+        self.async_send_address_read(addr).await?;
+        for (i, byte) in data.iter_mut().enumerate() {
+            let last = i == len - 1;
+            *byte = self.async_recv_byte(!last).await?;
+        }
+        self.async_generate_stop().await?;
+        self.bus_finish();
+        Ok(())
+    }
+
+    pub async fn async_write_read(&mut self, addr: u8, write_data: &[u8], read_data: &mut [u8]) -> Result<(), I2cError> {
+        self.bus_init();
+        self.async_generate_start().await?;
+        self.async_send_address_write(addr).await?;
+        for &byte in write_data {
+            self.async_send_byte(byte).await?;
+        }
+        self.async_wait_tx_complete().await?;
+        let read_len = read_data.len();
+        self.async_generate_restart().await?;
+        if read_len == 1 {
+            self.regs().cr1().modify(|_, w| w.ack().set_bit());
+        }
+        self.async_send_address_read(addr).await?;
+        for (i, byte) in read_data.iter_mut().enumerate() {
+            let last = i == read_len - 1;
+            *byte = self.async_recv_byte(!last).await?;
+        }
+        self.async_generate_stop().await?;
+        self.bus_finish();
+        Ok(())
+    }
+
+    /// Async transaction composing multiple operations (for embedded_hal_async).
+    async fn async_transaction(
+        &mut self,
+        address: u8,
+        operations: &mut [embedded_hal::i2c::Operation<'_>],
+    ) -> Result<(), I2cError> {
+        let op_count = operations.len();
+        if op_count == 0 {
+            return Ok(());
+        }
+
+        self.bus_init();
+
+        for (i, op) in operations.iter_mut().enumerate() {
+            let is_first = i == 0;
+            let is_last_op = i == op_count - 1;
+
+            if is_first {
+                self.async_generate_start().await?;
+            } else {
+                self.async_generate_restart().await?;
+            }
+
+            match op {
+                embedded_hal::i2c::Operation::Write(data) => {
+                    self.async_send_address_write(address).await?;
+                    for &byte in data.iter() {
+                        self.async_send_byte(byte).await?;
+                    }
+                    self.async_wait_tx_complete().await?;
+                }
+                embedded_hal::i2c::Operation::Read(data) => {
+                    let read_len = data.len();
+                    if read_len == 1 && is_last_op {
+                        self.regs().cr1().modify(|_, w| w.ack().set_bit());
+                    }
+                    self.async_send_address_read(address).await?;
+                    for (j, byte) in data.iter_mut().enumerate() {
+                        let last_byte = j == read_len - 1;
+                        let send_ack = !(last_byte && is_last_op);
+                        *byte = self.async_recv_byte(send_ack).await?;
+                    }
+                }
+            }
+        }
+
+        self.async_generate_stop().await?;
+        self.bus_finish();
+        Ok(())
     }
 }
 
@@ -353,20 +827,32 @@ impl<T: Instance> embedded_hal::i2c::I2c for I2c<'_, T> {
             return Ok(());
         }
 
+        self.bus_init();
+
         for (i, op) in operations.iter_mut().enumerate() {
-            self.generate_start()?;
+            let is_first = i == 0;
             let is_last_op = i == op_count - 1;
+
+            if is_first {
+                self.generate_start()?;
+            } else {
+                self.generate_restart()?;
+            }
 
             match op {
                 embedded_hal::i2c::Operation::Write(data) => {
-                    self.send_address(address, false)?;
+                    self.send_address_write(address)?;
                     for &byte in data.iter() {
                         self.send_byte(byte)?;
                     }
+                    self.wait_tx_complete()?;
                 }
                 embedded_hal::i2c::Operation::Read(data) => {
                     let read_len = data.len();
-                    self.send_address(address, true)?;
+                    if read_len == 1 && is_last_op {
+                        self.regs().cr1().modify(|_, w| w.ack().set_bit());
+                    }
+                    self.send_address_read(address)?;
                     for (j, byte) in data.iter_mut().enumerate() {
                         let last_byte = j == read_len - 1;
                         let send_ack = !(last_byte && is_last_op);
@@ -376,6 +862,18 @@ impl<T: Instance> embedded_hal::i2c::I2c for I2c<'_, T> {
             }
         }
 
-        self.generate_stop()
+        self.generate_stop()?;
+        self.bus_finish();
+        Ok(())
+    }
+}
+
+impl<T: Instance> embedded_hal_async::i2c::I2c for I2c<'_, T> {
+    async fn transaction(
+        &mut self,
+        address: u8,
+        operations: &mut [embedded_hal::i2c::Operation<'_>],
+    ) -> Result<(), Self::Error> {
+        self.async_transaction(address, operations).await
     }
 }

@@ -7,7 +7,8 @@ const NUM_SEL_IRQS: u16 = 128;
 const TOTAL_IRQS: u16 = 143;
 
 // VSSEL registers for shared interrupts (IRQ 128-142)
-const VSSEL_OFFSET: usize = 0x01DC;
+// Offset = SEL_OFFSET + 128*4 = 0x005C + 0x200 = 0x025C
+const VSSEL_OFFSET: usize = 0x025C;
 const VSSEL_STRIDE: usize = 4;
 
 fn sel_addr(irq: u16) -> *mut u32 {
@@ -76,4 +77,26 @@ pub fn exti_disable(line: u8) {
         let val = ptr::read_volatile(addr);
         ptr::write_volatile(addr, val & !(1u32 << line));
     }
+}
+
+/// Route a peripheral event source to an NVIC IRQ line, set its priority,
+/// and enable (unmask) the line in the NVIC.
+///
+/// `irq` is the NVIC line number (0..127).
+/// `source` is the INTC event source ID.
+/// `priority` is the NVIC priority (4-bit on HC32F460, shifted into upper nibble).
+///
+/// # Safety
+/// Must not be called concurrently for the same IRQ.
+pub unsafe fn irq_setup(irq: u16, source: u32, priority: u8) {
+    use cortex_m::peripheral::NVIC;
+    debug_assert!(irq < NUM_SEL_IRQS);
+
+    let irq_nr: crate::pac::Interrupt = core::mem::transmute(irq);
+
+    ptr::write_volatile(sel_addr(irq), source);
+
+    let mut nvic: NVIC = core::mem::transmute(());
+    nvic.set_priority(irq_nr, priority);
+    NVIC::unmask(irq_nr);
 }

@@ -12,149 +12,149 @@ pub mod generic;
 pub mod interrupt_source;
 #[cfg(feature = "rt")]
 extern "C" {
-    fn Int000_Handler();
-    fn Int001_Handler();
-    fn Int002_Handler();
-    fn Int003_Handler();
-    fn Int004_Handler();
-    fn Int005_Handler();
-    fn Int006_Handler();
-    fn Int007_Handler();
-    fn Int008_Handler();
-    fn Int009_Handler();
-    fn Int010_Handler();
-    fn Int011_Handler();
-    fn Int012_Handler();
-    fn Int013_Handler();
-    fn Int014_Handler();
-    fn Int015_Handler();
-    fn Int016_Handler();
-    fn Int017_Handler();
-    fn Int018_Handler();
-    fn Int019_Handler();
-    fn Int020_Handler();
-    fn Int021_Handler();
-    fn Int022_Handler();
-    fn Int023_Handler();
-    fn Int024_Handler();
-    fn Int025_Handler();
-    fn Int026_Handler();
-    fn Int027_Handler();
-    fn Int028_Handler();
-    fn Int029_Handler();
-    fn Int030_Handler();
-    fn Int031_Handler();
-    fn Int032_Handler();
-    fn Int033_Handler();
-    fn Int034_Handler();
-    fn Int035_Handler();
-    fn Int036_Handler();
-    fn Int037_Handler();
-    fn Int038_Handler();
-    fn Int039_Handler();
-    fn Int040_Handler();
-    fn Int041_Handler();
-    fn Int042_Handler();
-    fn Int043_Handler();
-    fn Int044_Handler();
-    fn Int045_Handler();
-    fn Int046_Handler();
-    fn Int047_Handler();
-    fn Int048_Handler();
-    fn Int049_Handler();
-    fn Int050_Handler();
-    fn Int051_Handler();
-    fn Int052_Handler();
-    fn Int053_Handler();
-    fn Int054_Handler();
-    fn Int055_Handler();
-    fn Int056_Handler();
-    fn Int057_Handler();
-    fn Int058_Handler();
-    fn Int059_Handler();
-    fn Int060_Handler();
-    fn Int061_Handler();
-    fn Int062_Handler();
-    fn Int063_Handler();
-    fn Int064_Handler();
-    fn Int065_Handler();
-    fn Int066_Handler();
-    fn Int067_Handler();
-    fn Int068_Handler();
-    fn Int069_Handler();
-    fn Int070_Handler();
-    fn Int071_Handler();
-    fn Int072_Handler();
-    fn Int073_Handler();
-    fn Int074_Handler();
-    fn Int075_Handler();
-    fn Int076_Handler();
-    fn Int077_Handler();
-    fn Int078_Handler();
-    fn Int079_Handler();
-    fn Int080_Handler();
-    fn Int081_Handler();
-    fn Int082_Handler();
-    fn Int083_Handler();
-    fn Int084_Handler();
-    fn Int085_Handler();
-    fn Int086_Handler();
-    fn Int087_Handler();
-    fn Int088_Handler();
-    fn Int089_Handler();
-    fn Int090_Handler();
-    fn Int091_Handler();
-    fn Int092_Handler();
-    fn Int093_Handler();
-    fn Int094_Handler();
-    fn Int095_Handler();
-    fn Int096_Handler();
-    fn Int097_Handler();
-    fn Int098_Handler();
-    fn Int099_Handler();
-    fn Int100_Handler();
-    fn Int101_Handler();
-    fn Int102_Handler();
-    fn Int103_Handler();
-    fn Int104_Handler();
-    fn Int105_Handler();
-    fn Int106_Handler();
-    fn Int107_Handler();
-    fn Int108_Handler();
-    fn Int109_Handler();
-    fn Int110_Handler();
-    fn Int111_Handler();
-    fn Int112_Handler();
-    fn Int113_Handler();
-    fn Int114_Handler();
-    fn Int115_Handler();
-    fn Int116_Handler();
-    fn Int117_Handler();
-    fn Int118_Handler();
-    fn Int119_Handler();
-    fn Int120_Handler();
-    fn Int121_Handler();
-    fn Int122_Handler();
-    fn Int123_Handler();
-    fn Int124_Handler();
-    fn Int125_Handler();
-    fn Int126_Handler();
-    fn Int127_Handler();
-    fn Int128_Handler();
-    fn Int129_Handler();
-    fn Int130_Handler();
-    fn Int131_Handler();
-    fn Int132_Handler();
-    fn Int133_Handler();
-    fn Int134_Handler();
-    fn Int135_Handler();
-    fn Int136_Handler();
-    fn Int137_Handler();
-    fn Int138_Handler();
-    fn Int139_Handler();
-    fn Int140_Handler();
-    fn Int141_Handler();
-    fn Int142_Handler();
+    fn INT000();
+    fn INT001();
+    fn INT002();
+    fn INT003();
+    fn INT004();
+    fn INT005();
+    fn INT006();
+    fn INT007();
+    fn INT008();
+    fn INT009();
+    fn INT010();
+    fn INT011();
+    fn INT012();
+    fn INT013();
+    fn INT014();
+    fn INT015();
+    fn INT016();
+    fn INT017();
+    fn INT018();
+    fn INT019();
+    fn INT020();
+    fn INT021();
+    fn INT022();
+    fn INT023();
+    fn INT024();
+    fn INT025();
+    fn INT026();
+    fn INT027();
+    fn INT028();
+    fn INT029();
+    fn INT030();
+    fn INT031();
+    fn INT032();
+    fn INT033();
+    fn INT034();
+    fn INT035();
+    fn INT036();
+    fn INT037();
+    fn INT038();
+    fn INT039();
+    fn INT040();
+    fn INT041();
+    fn INT042();
+    fn INT043();
+    fn INT044();
+    fn INT045();
+    fn INT046();
+    fn INT047();
+    fn INT048();
+    fn INT049();
+    fn INT050();
+    fn INT051();
+    fn INT052();
+    fn INT053();
+    fn INT054();
+    fn INT055();
+    fn INT056();
+    fn INT057();
+    fn INT058();
+    fn INT059();
+    fn INT060();
+    fn INT061();
+    fn INT062();
+    fn INT063();
+    fn INT064();
+    fn INT065();
+    fn INT066();
+    fn INT067();
+    fn INT068();
+    fn INT069();
+    fn INT070();
+    fn INT071();
+    fn INT072();
+    fn INT073();
+    fn INT074();
+    fn INT075();
+    fn INT076();
+    fn INT077();
+    fn INT078();
+    fn INT079();
+    fn INT080();
+    fn INT081();
+    fn INT082();
+    fn INT083();
+    fn INT084();
+    fn INT085();
+    fn INT086();
+    fn INT087();
+    fn INT088();
+    fn INT089();
+    fn INT090();
+    fn INT091();
+    fn INT092();
+    fn INT093();
+    fn INT094();
+    fn INT095();
+    fn INT096();
+    fn INT097();
+    fn INT098();
+    fn INT099();
+    fn INT100();
+    fn INT101();
+    fn INT102();
+    fn INT103();
+    fn INT104();
+    fn INT105();
+    fn INT106();
+    fn INT107();
+    fn INT108();
+    fn INT109();
+    fn INT110();
+    fn INT111();
+    fn INT112();
+    fn INT113();
+    fn INT114();
+    fn INT115();
+    fn INT116();
+    fn INT117();
+    fn INT118();
+    fn INT119();
+    fn INT120();
+    fn INT121();
+    fn INT122();
+    fn INT123();
+    fn INT124();
+    fn INT125();
+    fn INT126();
+    fn INT127();
+    fn INT128();
+    fn INT129();
+    fn INT130();
+    fn INT131();
+    fn INT132();
+    fn INT133();
+    fn INT134();
+    fn INT135();
+    fn INT136();
+    fn INT137();
+    fn INT138();
+    fn INT139();
+    fn INT140();
+    fn INT141();
+    fn INT142();
 }
 #[doc(hidden)]
 #[repr(C)]
@@ -167,149 +167,149 @@ pub union Vector {
 #[link_section = ".vector_table.interrupts"]
 #[no_mangle]
 pub static __INTERRUPTS: [Vector; 143] = [
-    Vector { _handler: Int000_Handler },
-    Vector { _handler: Int001_Handler },
-    Vector { _handler: Int002_Handler },
-    Vector { _handler: Int003_Handler },
-    Vector { _handler: Int004_Handler },
-    Vector { _handler: Int005_Handler },
-    Vector { _handler: Int006_Handler },
-    Vector { _handler: Int007_Handler },
-    Vector { _handler: Int008_Handler },
-    Vector { _handler: Int009_Handler },
-    Vector { _handler: Int010_Handler },
-    Vector { _handler: Int011_Handler },
-    Vector { _handler: Int012_Handler },
-    Vector { _handler: Int013_Handler },
-    Vector { _handler: Int014_Handler },
-    Vector { _handler: Int015_Handler },
-    Vector { _handler: Int016_Handler },
-    Vector { _handler: Int017_Handler },
-    Vector { _handler: Int018_Handler },
-    Vector { _handler: Int019_Handler },
-    Vector { _handler: Int020_Handler },
-    Vector { _handler: Int021_Handler },
-    Vector { _handler: Int022_Handler },
-    Vector { _handler: Int023_Handler },
-    Vector { _handler: Int024_Handler },
-    Vector { _handler: Int025_Handler },
-    Vector { _handler: Int026_Handler },
-    Vector { _handler: Int027_Handler },
-    Vector { _handler: Int028_Handler },
-    Vector { _handler: Int029_Handler },
-    Vector { _handler: Int030_Handler },
-    Vector { _handler: Int031_Handler },
-    Vector { _handler: Int032_Handler },
-    Vector { _handler: Int033_Handler },
-    Vector { _handler: Int034_Handler },
-    Vector { _handler: Int035_Handler },
-    Vector { _handler: Int036_Handler },
-    Vector { _handler: Int037_Handler },
-    Vector { _handler: Int038_Handler },
-    Vector { _handler: Int039_Handler },
-    Vector { _handler: Int040_Handler },
-    Vector { _handler: Int041_Handler },
-    Vector { _handler: Int042_Handler },
-    Vector { _handler: Int043_Handler },
-    Vector { _handler: Int044_Handler },
-    Vector { _handler: Int045_Handler },
-    Vector { _handler: Int046_Handler },
-    Vector { _handler: Int047_Handler },
-    Vector { _handler: Int048_Handler },
-    Vector { _handler: Int049_Handler },
-    Vector { _handler: Int050_Handler },
-    Vector { _handler: Int051_Handler },
-    Vector { _handler: Int052_Handler },
-    Vector { _handler: Int053_Handler },
-    Vector { _handler: Int054_Handler },
-    Vector { _handler: Int055_Handler },
-    Vector { _handler: Int056_Handler },
-    Vector { _handler: Int057_Handler },
-    Vector { _handler: Int058_Handler },
-    Vector { _handler: Int059_Handler },
-    Vector { _handler: Int060_Handler },
-    Vector { _handler: Int061_Handler },
-    Vector { _handler: Int062_Handler },
-    Vector { _handler: Int063_Handler },
-    Vector { _handler: Int064_Handler },
-    Vector { _handler: Int065_Handler },
-    Vector { _handler: Int066_Handler },
-    Vector { _handler: Int067_Handler },
-    Vector { _handler: Int068_Handler },
-    Vector { _handler: Int069_Handler },
-    Vector { _handler: Int070_Handler },
-    Vector { _handler: Int071_Handler },
-    Vector { _handler: Int072_Handler },
-    Vector { _handler: Int073_Handler },
-    Vector { _handler: Int074_Handler },
-    Vector { _handler: Int075_Handler },
-    Vector { _handler: Int076_Handler },
-    Vector { _handler: Int077_Handler },
-    Vector { _handler: Int078_Handler },
-    Vector { _handler: Int079_Handler },
-    Vector { _handler: Int080_Handler },
-    Vector { _handler: Int081_Handler },
-    Vector { _handler: Int082_Handler },
-    Vector { _handler: Int083_Handler },
-    Vector { _handler: Int084_Handler },
-    Vector { _handler: Int085_Handler },
-    Vector { _handler: Int086_Handler },
-    Vector { _handler: Int087_Handler },
-    Vector { _handler: Int088_Handler },
-    Vector { _handler: Int089_Handler },
-    Vector { _handler: Int090_Handler },
-    Vector { _handler: Int091_Handler },
-    Vector { _handler: Int092_Handler },
-    Vector { _handler: Int093_Handler },
-    Vector { _handler: Int094_Handler },
-    Vector { _handler: Int095_Handler },
-    Vector { _handler: Int096_Handler },
-    Vector { _handler: Int097_Handler },
-    Vector { _handler: Int098_Handler },
-    Vector { _handler: Int099_Handler },
-    Vector { _handler: Int100_Handler },
-    Vector { _handler: Int101_Handler },
-    Vector { _handler: Int102_Handler },
-    Vector { _handler: Int103_Handler },
-    Vector { _handler: Int104_Handler },
-    Vector { _handler: Int105_Handler },
-    Vector { _handler: Int106_Handler },
-    Vector { _handler: Int107_Handler },
-    Vector { _handler: Int108_Handler },
-    Vector { _handler: Int109_Handler },
-    Vector { _handler: Int110_Handler },
-    Vector { _handler: Int111_Handler },
-    Vector { _handler: Int112_Handler },
-    Vector { _handler: Int113_Handler },
-    Vector { _handler: Int114_Handler },
-    Vector { _handler: Int115_Handler },
-    Vector { _handler: Int116_Handler },
-    Vector { _handler: Int117_Handler },
-    Vector { _handler: Int118_Handler },
-    Vector { _handler: Int119_Handler },
-    Vector { _handler: Int120_Handler },
-    Vector { _handler: Int121_Handler },
-    Vector { _handler: Int122_Handler },
-    Vector { _handler: Int123_Handler },
-    Vector { _handler: Int124_Handler },
-    Vector { _handler: Int125_Handler },
-    Vector { _handler: Int126_Handler },
-    Vector { _handler: Int127_Handler },
-    Vector { _handler: Int128_Handler },
-    Vector { _handler: Int129_Handler },
-    Vector { _handler: Int130_Handler },
-    Vector { _handler: Int131_Handler },
-    Vector { _handler: Int132_Handler },
-    Vector { _handler: Int133_Handler },
-    Vector { _handler: Int134_Handler },
-    Vector { _handler: Int135_Handler },
-    Vector { _handler: Int136_Handler },
-    Vector { _handler: Int137_Handler },
-    Vector { _handler: Int138_Handler },
-    Vector { _handler: Int139_Handler },
-    Vector { _handler: Int140_Handler },
-    Vector { _handler: Int141_Handler },
-    Vector { _handler: Int142_Handler },
+    Vector { _handler: INT000 },
+    Vector { _handler: INT001 },
+    Vector { _handler: INT002 },
+    Vector { _handler: INT003 },
+    Vector { _handler: INT004 },
+    Vector { _handler: INT005 },
+    Vector { _handler: INT006 },
+    Vector { _handler: INT007 },
+    Vector { _handler: INT008 },
+    Vector { _handler: INT009 },
+    Vector { _handler: INT010 },
+    Vector { _handler: INT011 },
+    Vector { _handler: INT012 },
+    Vector { _handler: INT013 },
+    Vector { _handler: INT014 },
+    Vector { _handler: INT015 },
+    Vector { _handler: INT016 },
+    Vector { _handler: INT017 },
+    Vector { _handler: INT018 },
+    Vector { _handler: INT019 },
+    Vector { _handler: INT020 },
+    Vector { _handler: INT021 },
+    Vector { _handler: INT022 },
+    Vector { _handler: INT023 },
+    Vector { _handler: INT024 },
+    Vector { _handler: INT025 },
+    Vector { _handler: INT026 },
+    Vector { _handler: INT027 },
+    Vector { _handler: INT028 },
+    Vector { _handler: INT029 },
+    Vector { _handler: INT030 },
+    Vector { _handler: INT031 },
+    Vector { _handler: INT032 },
+    Vector { _handler: INT033 },
+    Vector { _handler: INT034 },
+    Vector { _handler: INT035 },
+    Vector { _handler: INT036 },
+    Vector { _handler: INT037 },
+    Vector { _handler: INT038 },
+    Vector { _handler: INT039 },
+    Vector { _handler: INT040 },
+    Vector { _handler: INT041 },
+    Vector { _handler: INT042 },
+    Vector { _handler: INT043 },
+    Vector { _handler: INT044 },
+    Vector { _handler: INT045 },
+    Vector { _handler: INT046 },
+    Vector { _handler: INT047 },
+    Vector { _handler: INT048 },
+    Vector { _handler: INT049 },
+    Vector { _handler: INT050 },
+    Vector { _handler: INT051 },
+    Vector { _handler: INT052 },
+    Vector { _handler: INT053 },
+    Vector { _handler: INT054 },
+    Vector { _handler: INT055 },
+    Vector { _handler: INT056 },
+    Vector { _handler: INT057 },
+    Vector { _handler: INT058 },
+    Vector { _handler: INT059 },
+    Vector { _handler: INT060 },
+    Vector { _handler: INT061 },
+    Vector { _handler: INT062 },
+    Vector { _handler: INT063 },
+    Vector { _handler: INT064 },
+    Vector { _handler: INT065 },
+    Vector { _handler: INT066 },
+    Vector { _handler: INT067 },
+    Vector { _handler: INT068 },
+    Vector { _handler: INT069 },
+    Vector { _handler: INT070 },
+    Vector { _handler: INT071 },
+    Vector { _handler: INT072 },
+    Vector { _handler: INT073 },
+    Vector { _handler: INT074 },
+    Vector { _handler: INT075 },
+    Vector { _handler: INT076 },
+    Vector { _handler: INT077 },
+    Vector { _handler: INT078 },
+    Vector { _handler: INT079 },
+    Vector { _handler: INT080 },
+    Vector { _handler: INT081 },
+    Vector { _handler: INT082 },
+    Vector { _handler: INT083 },
+    Vector { _handler: INT084 },
+    Vector { _handler: INT085 },
+    Vector { _handler: INT086 },
+    Vector { _handler: INT087 },
+    Vector { _handler: INT088 },
+    Vector { _handler: INT089 },
+    Vector { _handler: INT090 },
+    Vector { _handler: INT091 },
+    Vector { _handler: INT092 },
+    Vector { _handler: INT093 },
+    Vector { _handler: INT094 },
+    Vector { _handler: INT095 },
+    Vector { _handler: INT096 },
+    Vector { _handler: INT097 },
+    Vector { _handler: INT098 },
+    Vector { _handler: INT099 },
+    Vector { _handler: INT100 },
+    Vector { _handler: INT101 },
+    Vector { _handler: INT102 },
+    Vector { _handler: INT103 },
+    Vector { _handler: INT104 },
+    Vector { _handler: INT105 },
+    Vector { _handler: INT106 },
+    Vector { _handler: INT107 },
+    Vector { _handler: INT108 },
+    Vector { _handler: INT109 },
+    Vector { _handler: INT110 },
+    Vector { _handler: INT111 },
+    Vector { _handler: INT112 },
+    Vector { _handler: INT113 },
+    Vector { _handler: INT114 },
+    Vector { _handler: INT115 },
+    Vector { _handler: INT116 },
+    Vector { _handler: INT117 },
+    Vector { _handler: INT118 },
+    Vector { _handler: INT119 },
+    Vector { _handler: INT120 },
+    Vector { _handler: INT121 },
+    Vector { _handler: INT122 },
+    Vector { _handler: INT123 },
+    Vector { _handler: INT124 },
+    Vector { _handler: INT125 },
+    Vector { _handler: INT126 },
+    Vector { _handler: INT127 },
+    Vector { _handler: INT128 },
+    Vector { _handler: INT129 },
+    Vector { _handler: INT130 },
+    Vector { _handler: INT131 },
+    Vector { _handler: INT132 },
+    Vector { _handler: INT133 },
+    Vector { _handler: INT134 },
+    Vector { _handler: INT135 },
+    Vector { _handler: INT136 },
+    Vector { _handler: INT137 },
+    Vector { _handler: INT138 },
+    Vector { _handler: INT139 },
+    Vector { _handler: INT140 },
+    Vector { _handler: INT141 },
+    Vector { _handler: INT142 },
 ];
 #[doc = r"Enumeration of all the interrupts."]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

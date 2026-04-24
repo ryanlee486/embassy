@@ -104,6 +104,13 @@ tick-hz-64_000 = []
 tick-hz-65_536 = []
 ## 80.0kHz Tick Rate
 tick-hz-80_000 = []
+## 93.750kHz Tick Rate (HC32F460: 96MHz PCLK1 / 1024 — zero-drift
+## sub-100kHz TMRA1 tick when SYSCLK=192 MHz, PCLK1=96 MHz.)
+tick-hz-93_750 = []
+## 97.656kHz Tick Rate (HC32F460: 100MHz PCLK1 / 1024 — slowest
+## hardware-achievable TMRA1 tick at SYSCLK=200 MHz.  Hardware rate is
+## actually 97_656.25 Hz, so durations drift by 2.5 ppm at this setting.)
+tick-hz-97_656 = []
 ## 100.0kHz Tick Rate
 tick-hz-100_000 = []
 ## 128.0kHz Tick Rate
@@ -126,6 +133,8 @@ tick-hz-512_000 = []
 tick-hz-524_288 = []
 ## 640.0kHz Tick Rate
 tick-hz-640_000 = []
+## 781.25kHz Tick Rate (HC32F460: 100MHz PCLK1 / 128)
+tick-hz-781_250 = []
 ## 1.0MHz Tick Rate
 tick-hz-1_000_000 = []
 ## 1.024MHz Tick Rate

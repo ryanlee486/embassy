@@ -12,8 +12,8 @@ cortex-m-rt = { version = "0.7", features = ["device"] }
 critical-section = "1.2"
 embassy-sync = { path = "../embassy-sync" }
 embassy-time = { path = "../embassy-time", optional = true }
-embassy-time-driver = { path = "../embassy-time-driver", optional = true, features = ["tick-hz-1_000_000"] }
-embassy-time-queue-utils = { path = "../embassy-time-queue-utils", optional = true }
+embassy-time-driver = { path = "../embassy-time-driver", optional = true, features = ["tick-hz-93_750"] }
+embassy-time-queue-utils = { path = "../embassy-time-queue-utils", optional = true, features = ["generic-queue-8"] }
 embassy-futures = { path = "../embassy-futures" }
 embassy-hal-internal = { path = "../embassy-hal-internal", features = ["cortex-m", "prio-bits-4"] }
 embassy-embedded-hal = { path = "../embassy-embedded-hal" }
