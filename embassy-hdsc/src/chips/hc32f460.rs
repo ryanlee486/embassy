@@ -117,11 +117,15 @@ pub fn init(config: crate::Config) -> Peripherals {
     // ECC tags at the 8 MHz reset-default HCLK, and the ECC mode is
     // flipped on. cortex-m-rt's BSS zeroing is confined to the main
     // RAM region (see `build.rs`) so nothing has touched SRAM3 yet.
-    unsafe { crate::rcc::init_sram3_ecc(); }
+    unsafe {
+        crate::rcc::init_sram3_ecc();
+    }
 
     crate::rcc::init(config.rcc);
 
-    unsafe { crate::rcc::feed_wdt_raw(); }
+    unsafe {
+        crate::rcc::feed_wdt_raw();
+    }
 
     // Clean up MCUBoot's interrupt/exception state BEFORE any peripheral init.
     // MCUBoot leaves SysTick running, IRQs enabled, and pending exceptions.
@@ -159,12 +163,16 @@ pub fn init(config: crate::Config) -> Peripherals {
     #[cfg(dma)]
     crate::dma::init();
 
-    unsafe { crate::rcc::feed_wdt_raw(); }
+    unsafe {
+        crate::rcc::feed_wdt_raw();
+    }
 
     #[cfg(feature = "time-driver-timera1")]
     crate::time_driver::init();
 
-    unsafe { cortex_m::interrupt::enable(); }
+    unsafe {
+        cortex_m::interrupt::enable();
+    }
 
     p
 }

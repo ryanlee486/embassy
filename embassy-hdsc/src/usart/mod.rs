@@ -2,7 +2,9 @@ use core::marker::PhantomData;
 
 use embassy_hal_internal::{Peri, PeripheralType};
 
-use crate::gpio::{self, GpioPin, Mode, OutputType, Pull};
+use crate::gpio::{self, GpioPin};
+#[cfg(feature = "runtime-config")]
+use crate::gpio::{Mode, OutputType, Pull};
 use crate::pac::usart1::RegisterBlock;
 use crate::rcc;
 
@@ -74,16 +76,36 @@ macro_rules! impl_usart {
      $ei:expr, $ri:expr, $ti:expr, $tci:expr,
      $ri_irq:expr, $ti_irq:expr) => {
         impl SealedInstance for crate::chips::hc32f460::peripherals::$name {
-            fn base_addr() -> u32 { $base }
-            fn fcg_reg() -> u32 { $fcg_reg }
-            fn fcg_bit() -> u32 { $fcg_bit }
-            fn index() -> usize { $idx }
-            fn ei_source() -> u32 { $ei }
-            fn ri_source() -> u32 { $ri }
-            fn ti_source() -> u32 { $ti }
-            fn tci_source() -> u32 { $tci }
-            fn ri_irq() -> u16 { $ri_irq }
-            fn ti_irq() -> u16 { $ti_irq }
+            fn base_addr() -> u32 {
+                $base
+            }
+            fn fcg_reg() -> u32 {
+                $fcg_reg
+            }
+            fn fcg_bit() -> u32 {
+                $fcg_bit
+            }
+            fn index() -> usize {
+                $idx
+            }
+            fn ei_source() -> u32 {
+                $ei
+            }
+            fn ri_source() -> u32 {
+                $ri
+            }
+            fn ti_source() -> u32 {
+                $ti
+            }
+            fn tci_source() -> u32 {
+                $tci
+            }
+            fn ri_irq() -> u16 {
+                $ri_irq
+            }
+            fn ti_irq() -> u16 {
+                $ti_irq
+            }
         }
         impl Instance for crate::chips::hc32f460::peripherals::$name {}
     };
@@ -91,17 +113,17 @@ macro_rules! impl_usart {
 
 macro_rules! impl_usart_pin {
     (tx, $pin:ident, $usart:ident, $af:expr) => {
-        impl TxPin<crate::chips::hc32f460::peripherals::$usart>
-            for crate::chips::hc32f460::peripherals::$pin
-        {
-            fn af() -> u8 { $af }
+        impl TxPin<crate::chips::hc32f460::peripherals::$usart> for crate::chips::hc32f460::peripherals::$pin {
+            fn af() -> u8 {
+                $af
+            }
         }
     };
     (rx, $pin:ident, $usart:ident, $af:expr) => {
-        impl RxPin<crate::chips::hc32f460::peripherals::$usart>
-            for crate::chips::hc32f460::peripherals::$pin
-        {
-            fn af() -> u8 { $af }
+        impl RxPin<crate::chips::hc32f460::peripherals::$usart> for crate::chips::hc32f460::peripherals::$pin {
+            fn af() -> u8 {
+                $af
+            }
         }
     };
 }
@@ -109,41 +131,147 @@ macro_rules! impl_usart_pin {
 use crate::pac::interrupt_source;
 
 // Peripheral instances with dedicated INTC IRQ assignments
-impl_usart!(USART1, 0x4001_D000, 1, 24, 0,
-    interrupt_source::USART1_EI, interrupt_source::USART1_RI,
-    interrupt_source::USART1_TI, interrupt_source::USART1_TCI,
-    1, 2);
-impl_usart!(USART2, 0x4001_D400, 1, 25, 1,
-    interrupt_source::USART2_EI, interrupt_source::USART2_RI,
-    interrupt_source::USART2_TI, interrupt_source::USART2_TCI,
-    3, 4);
-impl_usart!(USART3, 0x4002_1000, 1, 26, 2,
-    interrupt_source::USART3_EI, interrupt_source::USART3_RI,
-    interrupt_source::USART3_TI, interrupt_source::USART3_TCI,
-    5, 6);
-impl_usart!(USART4, 0x4002_1400, 1, 27, 3,
-    interrupt_source::USART4_EI, interrupt_source::USART4_RI,
-    interrupt_source::USART4_TI, interrupt_source::USART4_TCI,
-    7, 8);
+impl_usart!(
+    USART1,
+    0x4001_D000,
+    1,
+    24,
+    0,
+    interrupt_source::USART1_EI,
+    interrupt_source::USART1_RI,
+    interrupt_source::USART1_TI,
+    interrupt_source::USART1_TCI,
+    1,
+    2
+);
+impl_usart!(
+    USART2,
+    0x4001_D400,
+    1,
+    25,
+    1,
+    interrupt_source::USART2_EI,
+    interrupt_source::USART2_RI,
+    interrupt_source::USART2_TI,
+    interrupt_source::USART2_TCI,
+    3,
+    4
+);
+impl_usart!(
+    USART3,
+    0x4002_1000,
+    1,
+    26,
+    2,
+    interrupt_source::USART3_EI,
+    interrupt_source::USART3_RI,
+    interrupt_source::USART3_TI,
+    interrupt_source::USART3_TCI,
+    5,
+    6
+);
+impl_usart!(
+    USART4,
+    0x4002_1400,
+    1,
+    27,
+    3,
+    interrupt_source::USART4_EI,
+    interrupt_source::USART4_RI,
+    interrupt_source::USART4_TI,
+    interrupt_source::USART4_TCI,
+    7,
+    8
+);
 
 // Pin-AF mappings from HC32F460 datasheet / pinctrl DTS
-impl_usart_pin!(tx, PA9,  USART1, 32);
+impl_usart_pin!(tx, PA9, USART1, 32);
 impl_usart_pin!(rx, PA10, USART1, 33);
-impl_usart_pin!(tx, PA2,  USART2, 36);
-impl_usart_pin!(rx, PA3,  USART2, 37);
-impl_usart_pin!(tx, PE5,  USART3, 32);
-impl_usart_pin!(rx, PE4,  USART3, 33);
-impl_usart_pin!(tx, PC6,  USART3, 32);
-impl_usart_pin!(rx, PC7,  USART3, 33);
-impl_usart_pin!(tx, PB6,  USART3, 32);
-impl_usart_pin!(rx, PB7,  USART3, 33);
+impl_usart_pin!(tx, PA2, USART2, 36);
+impl_usart_pin!(rx, PA3, USART2, 37);
+impl_usart_pin!(tx, PE5, USART3, 32);
+impl_usart_pin!(rx, PE4, USART3, 33);
+impl_usart_pin!(tx, PC6, USART3, 32);
+impl_usart_pin!(rx, PC7, USART3, 33);
+impl_usart_pin!(tx, PB6, USART3, 32);
+impl_usart_pin!(rx, PB7, USART3, 33);
 impl_usart_pin!(tx, PC10, USART4, 36);
-impl_usart_pin!(tx, PB3,  USART4, 36);
-impl_usart_pin!(rx, PB4,  USART4, 37);
+impl_usart_pin!(tx, PB3, USART4, 36);
+impl_usart_pin!(rx, PB4, USART4, 37);
 
 pub struct Uart<'d, T: Instance> {
     _phantom: PhantomData<&'d mut T>,
     base: u32,
+}
+
+#[cfg(feature = "static-config")]
+#[derive(Clone, Copy)]
+struct StaticUartConfig {
+    tx_port: u8,
+    tx_pin: u8,
+    tx_pcr: u16,
+    tx_pfsr: u16,
+    rx_port: u8,
+    rx_pin: u8,
+    rx_pcr: u16,
+    rx_pfsr: u16,
+    pr: u32,
+    brr: u32,
+    cr1: u32,
+    cr2: u32,
+    cr3: u32,
+}
+
+#[cfg(feature = "static-config")]
+fn static_uart_config(base: u32) -> Option<StaticUartConfig> {
+    match base {
+        0x4001_D000 if crate::board_config::usart1::ENABLED => Some(StaticUartConfig {
+            tx_port: crate::board_config::usart1::TX_PORT,
+            tx_pin: crate::board_config::usart1::TX_PIN,
+            tx_pcr: crate::board_config::usart1::TX_PCR,
+            tx_pfsr: crate::board_config::usart1::TX_PFSR,
+            rx_port: crate::board_config::usart1::RX_PORT,
+            rx_pin: crate::board_config::usart1::RX_PIN,
+            rx_pcr: crate::board_config::usart1::RX_PCR,
+            rx_pfsr: crate::board_config::usart1::RX_PFSR,
+            pr: crate::board_config::usart1::PR,
+            brr: crate::board_config::usart1::BRR,
+            cr1: crate::board_config::usart1::CR1,
+            cr2: crate::board_config::usart1::CR2,
+            cr3: crate::board_config::usart1::CR3,
+        }),
+        0x4001_D400 if crate::board_config::usart2::ENABLED => Some(StaticUartConfig {
+            tx_port: crate::board_config::usart2::TX_PORT,
+            tx_pin: crate::board_config::usart2::TX_PIN,
+            tx_pcr: crate::board_config::usart2::TX_PCR,
+            tx_pfsr: crate::board_config::usart2::TX_PFSR,
+            rx_port: crate::board_config::usart2::RX_PORT,
+            rx_pin: crate::board_config::usart2::RX_PIN,
+            rx_pcr: crate::board_config::usart2::RX_PCR,
+            rx_pfsr: crate::board_config::usart2::RX_PFSR,
+            pr: crate::board_config::usart2::PR,
+            brr: crate::board_config::usart2::BRR,
+            cr1: crate::board_config::usart2::CR1,
+            cr2: crate::board_config::usart2::CR2,
+            cr3: crate::board_config::usart2::CR3,
+        }),
+        0x4002_1400 if crate::board_config::usart4::ENABLED => Some(StaticUartConfig {
+            tx_port: crate::board_config::usart4::TX_PORT,
+            tx_pin: crate::board_config::usart4::TX_PIN,
+            tx_pcr: crate::board_config::usart4::TX_PCR,
+            tx_pfsr: crate::board_config::usart4::TX_PFSR,
+            rx_port: crate::board_config::usart4::RX_PORT,
+            rx_pin: crate::board_config::usart4::RX_PIN,
+            rx_pcr: crate::board_config::usart4::RX_PCR,
+            rx_pfsr: crate::board_config::usart4::RX_PFSR,
+            pr: crate::board_config::usart4::PR,
+            brr: crate::board_config::usart4::BRR,
+            cr1: crate::board_config::usart4::CR1,
+            cr2: crate::board_config::usart4::CR2,
+            cr3: crate::board_config::usart4::CR3,
+        }),
+        _ => None,
+    }
 }
 
 /// Convert a raw base address into a PAC USART RegisterBlock reference.
@@ -180,67 +308,120 @@ impl<'d, T: Instance> Uart<'d, T> {
         irq_priority: Option<u8>,
     ) -> Self {
         let base = T::base_addr();
-        let tx_af = TX::af();
-        let rx_af = RX::af();
 
-        rcc::enable_peripheral(T::fcg_reg(), 1 << T::fcg_bit());
+        #[cfg(feature = "static-config")]
+        if let Some(static_config) = static_uart_config(base) {
+            let _ = (tx_pin, rx_pin, config);
 
-        gpio::configure_pin(
-            tx_pin.port(),
-            tx_pin.pin(),
-            Mode::Alternate(tx_af),
-            Pull::None,
-            OutputType::PushPull,
-        );
-        gpio::configure_pin(
-            rx_pin.port(),
-            rx_pin.pin(),
-            Mode::Alternate(rx_af),
-            Pull::None,
-            OutputType::PushPull,
-        );
+            rcc::enable_peripheral(T::fcg_reg(), 1 << T::fcg_bit());
+            gpio::configure_pin_raw(
+                gpio::port_from_index(static_config.tx_port),
+                static_config.tx_pin,
+                static_config.tx_pcr,
+                static_config.tx_pfsr,
+            );
+            gpio::configure_pin_raw(
+                gpio::port_from_index(static_config.rx_port),
+                static_config.rx_pin,
+                static_config.rx_pcr,
+                static_config.rx_pfsr,
+            );
 
-        let uart = Self {
-            _phantom: PhantomData,
-            base,
-        };
+            let uart = Self {
+                _phantom: PhantomData,
+                base,
+            };
+            uart.configure_static(static_config);
+            uart.setup_rx_irq(irq_priority);
+            return uart;
+        }
 
-        uart.configure(&config);
+        #[cfg(feature = "runtime-config")]
+        {
+            let tx_af = TX::af();
+            let rx_af = RX::af();
 
+            rcc::enable_peripheral(T::fcg_reg(), 1 << T::fcg_bit());
+
+            gpio::configure_pin(
+                tx_pin.port(),
+                tx_pin.pin(),
+                Mode::Alternate(tx_af),
+                Pull::None,
+                OutputType::PushPull,
+            );
+            gpio::configure_pin(
+                rx_pin.port(),
+                rx_pin.pin(),
+                Mode::Alternate(rx_af),
+                Pull::None,
+                OutputType::PushPull,
+            );
+
+            let uart = Self {
+                _phantom: PhantomData,
+                base,
+            };
+
+            uart.configure(&config);
+
+            uart.setup_rx_irq(irq_priority);
+
+            return uart;
+        }
+
+        #[cfg(not(feature = "runtime-config"))]
+        {
+            panic!("USART instance is not enabled in the static board config");
+        }
+    }
+
+    fn setup_rx_irq(&self, irq_priority: Option<u8>) {
         if let Some(prio) = irq_priority {
-            // RX interrupt is always wired — it drives the buffered
-            // async read path.
-            //
-            // TX interrupt is intentionally NOT routed to the NVIC:
-            // every caller today uses polling TX (`Uart::blocking_write`
-            // / `blocking_write_byte`, matching production Zephyr's
-            // `uart_poll_out`).  Leaving the TI line masked means
-            // (1) one fewer ISR to preempt modem RX, and (2) the
-            // receiver can't lock up even if somebody accidentally
-            // flips the TXEIE bit — the peripheral will just idle.
+            // RX interrupt is always wired — it drives the buffered async read path.
             unsafe {
                 crate::intc::irq_setup(T::ri_irq(), T::ri_source(), prio);
             }
-            buffered::enable_rx_interrupt(base);
+            buffered::enable_rx_interrupt(self.base);
         }
-
-        uart
     }
 
+    #[cfg(feature = "static-config")]
+    fn configure_static(&self, config: StaticUartConfig) {
+        let r = self.regs();
+        r.cr1().modify(|_, w| w.re().clear_bit().te().clear_bit());
+        r.cr2().write(|w| unsafe { w.bits(config.cr2) });
+        r.cr3().write(|w| unsafe { w.bits(config.cr3) });
+        r.pr().write(|w| unsafe { w.bits(config.pr) });
+        r.brr().write(|w| unsafe { w.bits(config.brr) });
+        r.cr1().write(|w| unsafe { w.bits(config.cr1) });
+    }
+
+    #[cfg(feature = "runtime-config")]
     fn configure(&self, config: &Config) {
         let r = self.regs();
 
         r.cr1().modify(|_, w| w.re().clear_bit().te().clear_bit());
 
         match config.parity {
-            Parity::None => { r.cr1().modify(|_, w| w.pce().clear_bit()); }
-            Parity::Even => { r.cr1().modify(|_, w| w.ps().clear_bit().pce().set_bit()); }
-            Parity::Odd => { r.cr1().modify(|_, w| w.ps().set_bit().pce().set_bit()); }
+            Parity::None => {
+                r.cr1().modify(|_, w| w.pce().clear_bit());
+            }
+            Parity::Even => {
+                r.cr1().modify(|_, w| w.ps().clear_bit().pce().set_bit());
+            }
+            Parity::Odd => {
+                r.cr1().modify(|_, w| w.ps().set_bit().pce().set_bit());
+            }
         }
 
         match config.stop_bits {
-            StopBits::One => { r.cr2().modify(|_, w| w.stop().clear_bit()); }
-            StopBits::Two => { r.cr2().modify(|_, w| w.stop().set_bit()); }
+            StopBits::One => {
+                r.cr2().modify(|_, w| w.stop().clear_bit());
+            }
+            StopBits::Two => {
+                r.cr2().modify(|_, w| w.stop().set_bit());
+            }
         }
 
         r.cr1().modify(|_, w| w.m().clear_bit());
@@ -282,6 +463,7 @@ impl<'d, T: Instance> Uart<'d, T> {
     /// and Zephyr's production driver for the same SoC has the exact
     /// same hard-coded-DF=127 bug (see
     /// `hdsc/drivers/serial/uart_hc32.c`).
+    #[cfg(feature = "runtime-config")]
     fn set_baudrate(&self, baudrate: u32) {
         let r = self.regs();
         let pclk1 = rcc::pclk1_freq();
@@ -345,12 +527,8 @@ impl<'d, T: Instance> Uart<'d, T> {
 
         r.pr().write(|w| unsafe { w.psc().bits(best_psc & 0x03) });
         r.cr1().modify(|_, w| w.fbme().set_bit());
-        r.brr().write(|w| unsafe {
-            w.div_integer()
-                .bits(best_di)
-                .div_fraction()
-                .bits(best_df & 0x7F)
-        });
+        r.brr()
+            .write(|w| unsafe { w.div_integer().bits(best_di).div_fraction().bits(best_df & 0x7F) });
     }
 
     pub fn blocking_write_byte(&mut self, byte: u8) {
@@ -473,13 +651,17 @@ pub struct TxInterruptHandler<T: Instance> {
     _phantom: PhantomData<T>,
 }
 
-impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I> for RxInterruptHandler<T> {
+impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I>
+    for RxInterruptHandler<T>
+{
     unsafe fn on_interrupt() {
         buffered::on_interrupt(T::index(), T::base_addr());
     }
 }
 
-impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I> for TxInterruptHandler<T> {
+impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I>
+    for TxInterruptHandler<T>
+{
     unsafe fn on_interrupt() {
         buffered::on_interrupt(T::index(), T::base_addr());
     }

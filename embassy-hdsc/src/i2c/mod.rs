@@ -17,9 +17,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Self {
-            frequency_hz: 100_000,
-        }
+        Self { frequency_hz: 100_000 }
     }
 }
 
@@ -77,18 +75,42 @@ macro_rules! impl_i2c {
      $rxi:expr, $txi:expr, $tei:expr, $eei:expr,
      $rxi_irq:expr, $txi_irq:expr, $tei_irq:expr, $eei_irq:expr) => {
         impl SealedInstance for crate::chips::hc32f460::peripherals::$name {
-            fn base_addr() -> u32 { $base }
-            fn fcg_reg() -> u32 { $fcg_reg }
-            fn fcg_bit() -> u32 { $fcg_bit }
-            fn index() -> usize { $idx }
-            fn rxi_source() -> u32 { $rxi }
-            fn txi_source() -> u32 { $txi }
-            fn tei_source() -> u32 { $tei }
-            fn eei_source() -> u32 { $eei }
-            fn rxi_irq() -> u16 { $rxi_irq }
-            fn txi_irq() -> u16 { $txi_irq }
-            fn tei_irq() -> u16 { $tei_irq }
-            fn eei_irq() -> u16 { $eei_irq }
+            fn base_addr() -> u32 {
+                $base
+            }
+            fn fcg_reg() -> u32 {
+                $fcg_reg
+            }
+            fn fcg_bit() -> u32 {
+                $fcg_bit
+            }
+            fn index() -> usize {
+                $idx
+            }
+            fn rxi_source() -> u32 {
+                $rxi
+            }
+            fn txi_source() -> u32 {
+                $txi
+            }
+            fn tei_source() -> u32 {
+                $tei
+            }
+            fn eei_source() -> u32 {
+                $eei
+            }
+            fn rxi_irq() -> u16 {
+                $rxi_irq
+            }
+            fn txi_irq() -> u16 {
+                $txi_irq
+            }
+            fn tei_irq() -> u16 {
+                $tei_irq
+            }
+            fn eei_irq() -> u16 {
+                $eei_irq
+            }
         }
         impl Instance for crate::chips::hc32f460::peripherals::$name {}
     };
@@ -96,41 +118,63 @@ macro_rules! impl_i2c {
 
 macro_rules! impl_i2c_pin {
     (sda, $pin:ident, $i2c:ident, $af:expr) => {
-        impl SdaPin<crate::chips::hc32f460::peripherals::$i2c>
-            for crate::chips::hc32f460::peripherals::$pin
-        {
-            fn af() -> u8 { $af }
+        impl SdaPin<crate::chips::hc32f460::peripherals::$i2c> for crate::chips::hc32f460::peripherals::$pin {
+            fn af() -> u8 {
+                $af
+            }
         }
     };
     (scl, $pin:ident, $i2c:ident, $af:expr) => {
-        impl SclPin<crate::chips::hc32f460::peripherals::$i2c>
-            for crate::chips::hc32f460::peripherals::$pin
-        {
-            fn af() -> u8 { $af }
+        impl SclPin<crate::chips::hc32f460::peripherals::$i2c> for crate::chips::hc32f460::peripherals::$pin {
+            fn af() -> u8 {
+                $af
+            }
         }
     };
 }
 
 // Peripheral instances with dedicated INTC IRQ assignments
-impl_i2c!(I2C1, 0x4004_E000, 1, 4, 0,
-    interrupt_source::I2C1_RXI, interrupt_source::I2C1_TXI,
-    interrupt_source::I2C1_TEI, interrupt_source::I2C1_EEI,
-    20, 21, 22, 23);
-impl_i2c!(I2C3, 0x4004_E800, 1, 6, 1,
-    interrupt_source::I2C3_RXI, interrupt_source::I2C3_TXI,
-    interrupt_source::I2C3_TEI, interrupt_source::I2C3_EEI,
-    26, 27, 28, 29);
+impl_i2c!(
+    I2C1,
+    0x4004_E000,
+    1,
+    4,
+    0,
+    interrupt_source::I2C1_RXI,
+    interrupt_source::I2C1_TXI,
+    interrupt_source::I2C1_TEI,
+    interrupt_source::I2C1_EEI,
+    20,
+    21,
+    22,
+    23
+);
+impl_i2c!(
+    I2C3,
+    0x4004_E800,
+    1,
+    6,
+    1,
+    interrupt_source::I2C3_RXI,
+    interrupt_source::I2C3_TXI,
+    interrupt_source::I2C3_TEI,
+    interrupt_source::I2C3_EEI,
+    26,
+    27,
+    28,
+    29
+);
 
 // Pin-AF mappings from HC32F460 datasheet / pinctrl DTS
-impl_i2c_pin!(scl, PC4,  I2C1, 49);
-impl_i2c_pin!(scl, PC0,  I2C1, 49);
+impl_i2c_pin!(scl, PC4, I2C1, 49);
+impl_i2c_pin!(scl, PC0, I2C1, 49);
 impl_i2c_pin!(scl, PA15, I2C1, 49);
-impl_i2c_pin!(sda, PC5,  I2C1, 48);
-impl_i2c_pin!(sda, PC1,  I2C1, 48);
+impl_i2c_pin!(sda, PC5, I2C1, 48);
+impl_i2c_pin!(sda, PC1, I2C1, 48);
 impl_i2c_pin!(sda, PC10, I2C1, 48);
-impl_i2c_pin!(scl, PB8,  I2C3, 49);
+impl_i2c_pin!(scl, PB8, I2C3, 49);
 impl_i2c_pin!(scl, PE15, I2C3, 49);
-impl_i2c_pin!(sda, PB9,  I2C3, 48);
+impl_i2c_pin!(sda, PB9, I2C3, 48);
 impl_i2c_pin!(sda, PB10, I2C3, 48);
 
 static I2C_WAKERS: [AtomicWaker; 2] = [const { AtomicWaker::new() }; 2];
@@ -147,26 +191,51 @@ fn regs_from_base(base: u32) -> &'static RegisterBlock {
 
 // ---- Interrupt handler types ----
 
-pub struct RxInterruptHandler<T: Instance> { _phantom: PhantomData<T> }
-pub struct TxInterruptHandler<T: Instance> { _phantom: PhantomData<T> }
-pub struct TeiInterruptHandler<T: Instance> { _phantom: PhantomData<T> }
-pub struct EeiInterruptHandler<T: Instance> { _phantom: PhantomData<T> }
+pub struct RxInterruptHandler<T: Instance> {
+    _phantom: PhantomData<T>,
+}
+pub struct TxInterruptHandler<T: Instance> {
+    _phantom: PhantomData<T>,
+}
+pub struct TeiInterruptHandler<T: Instance> {
+    _phantom: PhantomData<T>,
+}
+pub struct EeiInterruptHandler<T: Instance> {
+    _phantom: PhantomData<T>,
+}
 
-impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I> for RxInterruptHandler<T> {
-    unsafe fn on_interrupt() { on_i2c_interrupt(T::base_addr(), T::index()); }
+impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I>
+    for RxInterruptHandler<T>
+{
+    unsafe fn on_interrupt() {
+        on_i2c_interrupt(T::base_addr(), T::index());
+    }
 }
-impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I> for TxInterruptHandler<T> {
-    unsafe fn on_interrupt() { on_i2c_interrupt(T::base_addr(), T::index()); }
+impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I>
+    for TxInterruptHandler<T>
+{
+    unsafe fn on_interrupt() {
+        on_i2c_interrupt(T::base_addr(), T::index());
+    }
 }
-impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I> for TeiInterruptHandler<T> {
-    unsafe fn on_interrupt() { on_i2c_interrupt(T::base_addr(), T::index()); }
+impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I>
+    for TeiInterruptHandler<T>
+{
+    unsafe fn on_interrupt() {
+        on_i2c_interrupt(T::base_addr(), T::index());
+    }
 }
-impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I> for EeiInterruptHandler<T> {
-    unsafe fn on_interrupt() { on_i2c_interrupt(T::base_addr(), T::index()); }
+impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I>
+    for EeiInterruptHandler<T>
+{
+    unsafe fn on_interrupt() {
+        on_i2c_interrupt(T::base_addr(), T::index());
+    }
 }
 
 // ---- CCR computation ----
 
+#[cfg(feature = "runtime-config")]
 fn compute_ccr(pclk3: u32, target_freq: u32) -> Option<u32> {
     if target_freq == 0 || pclk3 == 0 {
         return None;
@@ -218,6 +287,58 @@ pub struct I2c<'d, T: Instance> {
     sda_af: u8,
 }
 
+#[cfg(feature = "static-config")]
+#[derive(Clone, Copy)]
+struct StaticI2cConfig {
+    scl_port: u8,
+    scl_pin: u8,
+    scl_pcr: u16,
+    scl_pfsr: u16,
+    sda_port: u8,
+    sda_pin: u8,
+    sda_pcr: u16,
+    sda_pfsr: u16,
+    ccr: u32,
+    fltr: u32,
+    cr3: u32,
+    bus_recovery: bool,
+}
+
+#[cfg(feature = "static-config")]
+fn static_i2c_config(base: u32) -> Option<StaticI2cConfig> {
+    match base {
+        0x4004_E000 if crate::board_config::i2c1::ENABLED => Some(StaticI2cConfig {
+            scl_port: crate::board_config::i2c1::SCL_PORT,
+            scl_pin: crate::board_config::i2c1::SCL_PIN,
+            scl_pcr: crate::board_config::i2c1::SCL_PCR,
+            scl_pfsr: crate::board_config::i2c1::SCL_PFSR,
+            sda_port: crate::board_config::i2c1::SDA_PORT,
+            sda_pin: crate::board_config::i2c1::SDA_PIN,
+            sda_pcr: crate::board_config::i2c1::SDA_PCR,
+            sda_pfsr: crate::board_config::i2c1::SDA_PFSR,
+            ccr: crate::board_config::i2c1::CCR,
+            fltr: crate::board_config::i2c1::FLTR,
+            cr3: crate::board_config::i2c1::CR3,
+            bus_recovery: crate::board_config::i2c1::BUS_RECOVERY,
+        }),
+        0x4004_E800 if crate::board_config::i2c3::ENABLED => Some(StaticI2cConfig {
+            scl_port: crate::board_config::i2c3::SCL_PORT,
+            scl_pin: crate::board_config::i2c3::SCL_PIN,
+            scl_pcr: crate::board_config::i2c3::SCL_PCR,
+            scl_pfsr: crate::board_config::i2c3::SCL_PFSR,
+            sda_port: crate::board_config::i2c3::SDA_PORT,
+            sda_pin: crate::board_config::i2c3::SDA_PIN,
+            sda_pcr: crate::board_config::i2c3::SDA_PCR,
+            sda_pfsr: crate::board_config::i2c3::SDA_PFSR,
+            ccr: crate::board_config::i2c3::CCR,
+            fltr: crate::board_config::i2c3::FLTR,
+            cr3: crate::board_config::i2c3::CR3,
+            bus_recovery: crate::board_config::i2c3::BUS_RECOVERY,
+        }),
+        _ => None,
+    }
+}
+
 impl<'d, T: Instance> I2c<'d, T> {
     #[inline(always)]
     fn regs(&self) -> &RegisterBlock {
@@ -236,65 +357,179 @@ impl<'d, T: Instance> I2c<'d, T> {
         irq_priority: Option<u8>,
     ) -> Result<Self, I2cError> {
         let base = T::base_addr();
-        let sda_af = SDA::af();
-        let scl_af = SCL::af();
 
-        let ccr = compute_ccr(rcc::pclk3_freq(), config.frequency_hz)
-            .ok_or(I2cError::InvalidSpeed)?;
+        #[cfg(feature = "static-config")]
+        if let Some(static_config) = static_i2c_config(base) {
+            let _ = (sda_pin, scl_pin, config);
 
-        rcc::enable_peripheral(T::fcg_reg(), 1 << T::fcg_bit());
+            rcc::enable_peripheral(T::fcg_reg(), 1 << T::fcg_bit());
 
-        let scl_port = scl_pin.port();
-        let scl_num = scl_pin.pin();
-        let sda_port = sda_pin.port();
-        let sda_num = sda_pin.pin();
+            let scl_port = gpio::port_from_index(static_config.scl_port);
+            let sda_port = gpio::port_from_index(static_config.sda_port);
 
-        // I2C bus recovery: clock SCL 9 times to release a stuck slave.
-        gpio::configure_pin(scl_port, scl_num, Mode::Output, Pull::Up, OutputType::PushPull);
-        gpio::configure_pin(sda_port, sda_num, Mode::Input, Pull::Up, OutputType::PushPull);
-        gpio::set_pin_level(scl_port, scl_num, true);
-        cortex_m::asm::delay(500);
+            if static_config.bus_recovery {
+                gpio::configure_pin(
+                    scl_port,
+                    static_config.scl_pin,
+                    Mode::Output,
+                    Pull::Up,
+                    OutputType::PushPull,
+                );
+                gpio::configure_pin(
+                    sda_port,
+                    static_config.sda_pin,
+                    Mode::Input,
+                    Pull::Up,
+                    OutputType::PushPull,
+                );
+                gpio::set_pin_level(scl_port, static_config.scl_pin, true);
+                cortex_m::asm::delay(500);
 
-        for _ in 0..9 {
-            gpio::set_pin_level(scl_port, scl_num, false);
+                for _ in 0..9 {
+                    gpio::set_pin_level(scl_port, static_config.scl_pin, false);
+                    cortex_m::asm::delay(500);
+                    gpio::set_pin_level(scl_port, static_config.scl_pin, true);
+                    cortex_m::asm::delay(500);
+                    if gpio::read_pin_level(sda_port, static_config.sda_pin) {
+                        break;
+                    }
+                }
+
+                gpio::configure_pin(
+                    sda_port,
+                    static_config.sda_pin,
+                    Mode::Output,
+                    Pull::Up,
+                    OutputType::PushPull,
+                );
+                gpio::set_pin_level(sda_port, static_config.sda_pin, false);
+                cortex_m::asm::delay(500);
+                gpio::set_pin_level(scl_port, static_config.scl_pin, true);
+                cortex_m::asm::delay(500);
+                gpio::set_pin_level(sda_port, static_config.sda_pin, true);
+                cortex_m::asm::delay(500);
+            }
+
+            gpio::configure_pin_raw(
+                scl_port,
+                static_config.scl_pin,
+                static_config.scl_pcr,
+                static_config.scl_pfsr,
+            );
+            gpio::configure_pin_raw(
+                sda_port,
+                static_config.sda_pin,
+                static_config.sda_pcr,
+                static_config.sda_pfsr,
+            );
+
+            let i2c = Self {
+                _phantom: PhantomData,
+                base,
+                ccr: static_config.ccr,
+                scl_port,
+                scl_pin: static_config.scl_pin,
+                sda_port,
+                sda_pin: static_config.sda_pin,
+                scl_af: (static_config.scl_pfsr & 0x3F) as u8,
+                sda_af: (static_config.sda_pfsr & 0x3F) as u8,
+            };
+
+            let r = i2c.regs();
+            r.cr1().write(|w| unsafe { w.bits(0) });
+            r.cr1().write(|w| w.swrst().set_bit());
+            r.cr1().write(|w| unsafe { w.bits(0) });
+            r.cr3().write(|w| unsafe { w.bits(static_config.cr3) });
+            r.fltr().write(|w| unsafe { w.bits(static_config.fltr) });
+
+            i2c.setup_irqs(irq_priority);
+            return Ok(i2c);
+        }
+
+        #[cfg(feature = "runtime-config")]
+        {
+            let sda_af = SDA::af();
+            let scl_af = SCL::af();
+
+            let ccr = compute_ccr(rcc::pclk3_freq(), config.frequency_hz).ok_or(I2cError::InvalidSpeed)?;
+
+            rcc::enable_peripheral(T::fcg_reg(), 1 << T::fcg_bit());
+
+            let scl_port = scl_pin.port();
+            let scl_num = scl_pin.pin();
+            let sda_port = sda_pin.port();
+            let sda_num = sda_pin.pin();
+
+            // I2C bus recovery: clock SCL 9 times to release a stuck slave.
+            gpio::configure_pin(scl_port, scl_num, Mode::Output, Pull::Up, OutputType::PushPull);
+            gpio::configure_pin(sda_port, sda_num, Mode::Input, Pull::Up, OutputType::PushPull);
+            gpio::set_pin_level(scl_port, scl_num, true);
+            cortex_m::asm::delay(500);
+
+            for _ in 0..9 {
+                gpio::set_pin_level(scl_port, scl_num, false);
+                cortex_m::asm::delay(500);
+                gpio::set_pin_level(scl_port, scl_num, true);
+                cortex_m::asm::delay(500);
+                if gpio::read_pin_level(sda_port, sda_num) {
+                    break;
+                }
+            }
+
+            gpio::configure_pin(sda_port, sda_num, Mode::Output, Pull::Up, OutputType::PushPull);
+            gpio::set_pin_level(sda_port, sda_num, false);
             cortex_m::asm::delay(500);
             gpio::set_pin_level(scl_port, scl_num, true);
             cortex_m::asm::delay(500);
-            if gpio::read_pin_level(sda_port, sda_num) {
-                break;
-            }
+            gpio::set_pin_level(sda_port, sda_num, true);
+            cortex_m::asm::delay(500);
+
+            gpio::configure_pin(
+                scl_port,
+                scl_num,
+                Mode::Alternate(scl_af),
+                Pull::Up,
+                OutputType::OpenDrain,
+            );
+            gpio::configure_pin(
+                sda_port,
+                sda_num,
+                Mode::Alternate(sda_af),
+                Pull::Up,
+                OutputType::OpenDrain,
+            );
+
+            let i2c = Self {
+                _phantom: PhantomData,
+                base,
+                ccr,
+                scl_port,
+                scl_pin: scl_num,
+                sda_port,
+                sda_pin: sda_num,
+                scl_af,
+                sda_af,
+            };
+
+            let r = i2c.regs();
+            r.cr1().write(|w| unsafe { w.bits(0) });
+            r.cr1().write(|w| w.swrst().set_bit());
+            r.cr1().write(|w| unsafe { w.bits(0) });
+            r.cr3().write(|w| unsafe { w.bits(0) });
+            r.fltr().write(|w| w.anfen().set_bit());
+
+            i2c.setup_irqs(irq_priority);
+
+            return Ok(i2c);
         }
 
-        gpio::configure_pin(sda_port, sda_num, Mode::Output, Pull::Up, OutputType::PushPull);
-        gpio::set_pin_level(sda_port, sda_num, false);
-        cortex_m::asm::delay(500);
-        gpio::set_pin_level(scl_port, scl_num, true);
-        cortex_m::asm::delay(500);
-        gpio::set_pin_level(sda_port, sda_num, true);
-        cortex_m::asm::delay(500);
+        #[cfg(not(feature = "runtime-config"))]
+        {
+            panic!("I2C instance is not enabled in the static board config");
+        }
+    }
 
-        gpio::configure_pin(scl_port, scl_num, Mode::Alternate(scl_af), Pull::Up, OutputType::OpenDrain);
-        gpio::configure_pin(sda_port, sda_num, Mode::Alternate(sda_af), Pull::Up, OutputType::OpenDrain);
-
-        let i2c = Self {
-            _phantom: PhantomData,
-            base,
-            ccr,
-            scl_port,
-            scl_pin: scl_num,
-            sda_port,
-            sda_pin: sda_num,
-            scl_af,
-            sda_af,
-        };
-
-        let r = i2c.regs();
-        r.cr1().write(|w| unsafe { w.bits(0) });
-        r.cr1().write(|w| w.swrst().set_bit());
-        r.cr1().write(|w| unsafe { w.bits(0) });
-        r.cr3().write(|w| unsafe { w.bits(0) });
-        r.fltr().write(|w| w.anfen().set_bit());
-
+    fn setup_irqs(&self, irq_priority: Option<u8>) {
         if let Some(prio) = irq_priority {
             unsafe {
                 crate::intc::irq_setup(T::rxi_irq(), T::rxi_source(), prio);
@@ -303,8 +538,6 @@ impl<'d, T: Instance> I2c<'d, T> {
                 crate::intc::irq_setup(T::eei_irq(), T::eei_source(), prio);
             }
         }
-
-        Ok(i2c)
     }
 
     fn bus_init(&self) {
@@ -340,7 +573,13 @@ impl<'d, T: Instance> I2c<'d, T> {
 
     #[allow(dead_code)]
     fn gpio_bus_recovery(&self) {
-        gpio::configure_pin(self.scl_port, self.scl_pin, gpio::Mode::Output, gpio::Pull::Up, gpio::OutputType::PushPull);
+        gpio::configure_pin(
+            self.scl_port,
+            self.scl_pin,
+            gpio::Mode::Output,
+            gpio::Pull::Up,
+            gpio::OutputType::PushPull,
+        );
         gpio::set_pin_level(self.scl_port, self.scl_pin, true);
         cortex_m::asm::delay(500);
 
@@ -354,7 +593,13 @@ impl<'d, T: Instance> I2c<'d, T> {
             }
         }
 
-        gpio::configure_pin(self.sda_port, self.sda_pin, gpio::Mode::Output, gpio::Pull::Up, gpio::OutputType::PushPull);
+        gpio::configure_pin(
+            self.sda_port,
+            self.sda_pin,
+            gpio::Mode::Output,
+            gpio::Pull::Up,
+            gpio::OutputType::PushPull,
+        );
         gpio::set_pin_level(self.sda_port, self.sda_pin, false);
         cortex_m::asm::delay(500);
         gpio::set_pin_level(self.scl_port, self.scl_pin, true);
@@ -362,8 +607,20 @@ impl<'d, T: Instance> I2c<'d, T> {
         gpio::set_pin_level(self.sda_port, self.sda_pin, true);
         cortex_m::asm::delay(500);
 
-        gpio::configure_pin(self.scl_port, self.scl_pin, gpio::Mode::Alternate(self.scl_af), gpio::Pull::Up, gpio::OutputType::OpenDrain);
-        gpio::configure_pin(self.sda_port, self.sda_pin, gpio::Mode::Alternate(self.sda_af), gpio::Pull::Up, gpio::OutputType::OpenDrain);
+        gpio::configure_pin(
+            self.scl_port,
+            self.scl_pin,
+            gpio::Mode::Alternate(self.scl_af),
+            gpio::Pull::Up,
+            gpio::OutputType::OpenDrain,
+        );
+        gpio::configure_pin(
+            self.sda_port,
+            self.sda_pin,
+            gpio::Mode::Alternate(self.sda_af),
+            gpio::Pull::Up,
+            gpio::OutputType::OpenDrain,
+        );
     }
 
     pub fn dump_regs(&self) -> (u32, u32, u32, u32, u32) {
@@ -408,7 +665,9 @@ impl<'d, T: Instance> I2c<'d, T> {
         while !r.sr().read().startf().bit() {
             self.check_errors()?;
             timeout -= 1;
-            if timeout == 0 { return Err(I2cError::Bus); }
+            if timeout == 0 {
+                return Err(I2cError::Bus);
+            }
             self.wait_event();
         }
         r.clr().write(|w| w.startfclr().set_bit());
@@ -424,7 +683,9 @@ impl<'d, T: Instance> I2c<'d, T> {
         while !r.sr().read().startf().bit() {
             self.check_errors()?;
             timeout -= 1;
-            if timeout == 0 { return Err(I2cError::Bus); }
+            if timeout == 0 {
+                return Err(I2cError::Bus);
+            }
             self.wait_event();
         }
         r.clr().write(|w| w.startfclr().set_bit());
@@ -438,7 +699,9 @@ impl<'d, T: Instance> I2c<'d, T> {
         while !self.regs().sr().read().tendf().bit() {
             self.check_errors()?;
             timeout -= 1;
-            if timeout == 0 { return Err(I2cError::Bus); }
+            if timeout == 0 {
+                return Err(I2cError::Bus);
+            }
             self.wait_tx_event();
         }
         self.check_errors()?;
@@ -459,7 +722,9 @@ impl<'d, T: Instance> I2c<'d, T> {
             }
             self.check_errors()?;
             timeout -= 1;
-            if timeout == 0 { return Err(I2cError::Bus); }
+            if timeout == 0 {
+                return Err(I2cError::Bus);
+            }
             cortex_m::asm::nop();
         }
         self.check_errors()?;
@@ -475,7 +740,9 @@ impl<'d, T: Instance> I2c<'d, T> {
         while !r.sr().read().temptyf().bit() {
             self.check_errors()?;
             timeout -= 1;
-            if timeout == 0 { return Err(I2cError::Bus); }
+            if timeout == 0 {
+                return Err(I2cError::Bus);
+            }
             self.wait_tx_event();
         }
         r.dtr().write(|w| unsafe { w.dt().bits(byte) });
@@ -488,7 +755,9 @@ impl<'d, T: Instance> I2c<'d, T> {
         while !r.sr().read().tendf().bit() {
             self.check_errors()?;
             timeout -= 1;
-            if timeout == 0 { return Err(I2cError::Bus); }
+            if timeout == 0 {
+                return Err(I2cError::Bus);
+            }
             self.wait_tx_event();
         }
         r.clr().write(|w| w.tendfclr().set_bit());
@@ -504,7 +773,9 @@ impl<'d, T: Instance> I2c<'d, T> {
         while !r.sr().read().rfullf().bit() {
             self.check_errors()?;
             timeout -= 1;
-            if timeout == 0 { return Err(I2cError::Bus); }
+            if timeout == 0 {
+                return Err(I2cError::Bus);
+            }
             self.wait_rx_event();
         }
         let byte = r.drr().read().dr().bits();
@@ -520,7 +791,9 @@ impl<'d, T: Instance> I2c<'d, T> {
         let mut timeout = 100_000u32;
         while !r.sr().read().stopf().bit() {
             timeout -= 1;
-            if timeout == 0 { return Err(I2cError::Bus); }
+            if timeout == 0 {
+                return Err(I2cError::Bus);
+            }
             self.wait_event();
         }
         r.clr().write(|w| w.stopfclr().set_bit());
@@ -584,20 +857,25 @@ impl<'d, T: Instance> I2c<'d, T> {
 
     /// Core async wait: registers waker, enables the relevant interrupt(s),
     /// then yields until `check()` returns true or an error is detected.
-    async fn async_wait_flag(
-        &self,
-        check: impl Fn() -> bool,
-        enable_irq: impl Fn(),
-    ) -> Result<(), I2cError> {
+    async fn async_wait_flag(&self, check: impl Fn() -> bool, enable_irq: impl Fn()) -> Result<(), I2cError> {
         poll_fn(|cx| {
-            if check() { return Poll::Ready(Ok(())); }
-            if let Err(e) = self.check_errors() { return Poll::Ready(Err(e)); }
+            if check() {
+                return Poll::Ready(Ok(()));
+            }
+            if let Err(e) = self.check_errors() {
+                return Poll::Ready(Err(e));
+            }
             I2C_WAKERS[T::index()].register(cx.waker());
             enable_irq();
-            if check() { return Poll::Ready(Ok(())); }
-            if let Err(e) = self.check_errors() { return Poll::Ready(Err(e)); }
+            if check() {
+                return Poll::Ready(Ok(()));
+            }
+            if let Err(e) = self.check_errors() {
+                return Poll::Ready(Err(e));
+            }
             Poll::Pending
-        }).await
+        })
+        .await
     }
 
     async fn async_generate_start(&self) -> Result<(), I2cError> {
@@ -609,8 +887,11 @@ impl<'d, T: Instance> I2c<'d, T> {
         r.cr1().modify(|_, w| w.start().set_bit());
         self.async_wait_flag(
             || self.regs().sr().read().startf().bit(),
-            || { self.regs().cr2().modify(|_, w| w.startie().set_bit()); },
-        ).await?;
+            || {
+                self.regs().cr2().modify(|_, w| w.startie().set_bit());
+            },
+        )
+        .await?;
         r.clr().write(|w| w.startfclr().set_bit());
         Ok(())
     }
@@ -621,8 +902,11 @@ impl<'d, T: Instance> I2c<'d, T> {
         r.cr1().modify(|_, w| w.restart().set_bit());
         self.async_wait_flag(
             || self.regs().sr().read().startf().bit(),
-            || { self.regs().cr2().modify(|_, w| w.startie().set_bit()); },
-        ).await?;
+            || {
+                self.regs().cr2().modify(|_, w| w.startie().set_bit());
+            },
+        )
+        .await?;
         r.clr().write(|w| w.startfclr().set_bit());
         Ok(())
     }
@@ -632,8 +916,11 @@ impl<'d, T: Instance> I2c<'d, T> {
         self.regs().dtr().write(|w| unsafe { w.dt().bits(byte) });
         self.async_wait_flag(
             || self.regs().sr().read().tendf().bit(),
-            || { self.regs().cr2().modify(|_, w| w.tendie().set_bit()); },
-        ).await?;
+            || {
+                self.regs().cr2().modify(|_, w| w.tendie().set_bit());
+            },
+        )
+        .await?;
         self.check_errors()?;
         self.regs().clr().write(|w| w.tendfclr().set_bit());
         Ok(())
@@ -649,9 +936,12 @@ impl<'d, T: Instance> I2c<'d, T> {
                 sr.tendf().bit() || sr.rfullf().bit()
             },
             || {
-                self.regs().cr2().modify(|_, w| w.tendie().set_bit().rfullie().set_bit());
+                self.regs()
+                    .cr2()
+                    .modify(|_, w| w.tendie().set_bit().rfullie().set_bit());
             },
-        ).await?;
+        )
+        .await?;
         self.check_errors()?;
         if r.sr().read().tendf().bit() {
             r.clr().write(|w| w.tendfclr().set_bit());
@@ -663,8 +953,11 @@ impl<'d, T: Instance> I2c<'d, T> {
         let r = self.regs();
         self.async_wait_flag(
             || self.regs().sr().read().temptyf().bit(),
-            || { self.regs().cr2().modify(|_, w| w.temptyie().set_bit()); },
-        ).await?;
+            || {
+                self.regs().cr2().modify(|_, w| w.temptyie().set_bit());
+            },
+        )
+        .await?;
         r.dtr().write(|w| unsafe { w.dt().bits(byte) });
         Ok(())
     }
@@ -672,8 +965,11 @@ impl<'d, T: Instance> I2c<'d, T> {
     async fn async_wait_tx_complete(&self) -> Result<(), I2cError> {
         self.async_wait_flag(
             || self.regs().sr().read().tendf().bit(),
-            || { self.regs().cr2().modify(|_, w| w.tendie().set_bit()); },
-        ).await?;
+            || {
+                self.regs().cr2().modify(|_, w| w.tendie().set_bit());
+            },
+        )
+        .await?;
         self.regs().clr().write(|w| w.tendfclr().set_bit());
         Ok(())
     }
@@ -685,8 +981,11 @@ impl<'d, T: Instance> I2c<'d, T> {
         }
         self.async_wait_flag(
             || self.regs().sr().read().rfullf().bit(),
-            || { self.regs().cr2().modify(|_, w| w.rfullie().set_bit()); },
-        ).await?;
+            || {
+                self.regs().cr2().modify(|_, w| w.rfullie().set_bit());
+            },
+        )
+        .await?;
         let byte = r.drr().read().dr().bits();
         if !ack {
             r.cr1().modify(|_, w| w.ack().clear_bit());
@@ -699,8 +998,11 @@ impl<'d, T: Instance> I2c<'d, T> {
         r.cr1().modify(|_, w| w.stop().set_bit());
         self.async_wait_flag(
             || self.regs().sr().read().stopf().bit(),
-            || { self.regs().cr2().modify(|_, w| w.stopie().set_bit()); },
-        ).await?;
+            || {
+                self.regs().cr2().modify(|_, w| w.stopie().set_bit());
+            },
+        )
+        .await?;
         r.clr().write(|w| w.stopfclr().set_bit());
         Ok(())
     }
@@ -737,7 +1039,12 @@ impl<'d, T: Instance> I2c<'d, T> {
         Ok(())
     }
 
-    pub async fn async_write_read(&mut self, addr: u8, write_data: &[u8], read_data: &mut [u8]) -> Result<(), I2cError> {
+    pub async fn async_write_read(
+        &mut self,
+        addr: u8,
+        write_data: &[u8],
+        read_data: &mut [u8],
+    ) -> Result<(), I2cError> {
         self.bus_init();
         self.async_generate_start().await?;
         self.async_send_address_write(addr).await?;

@@ -32,7 +32,9 @@ use critical_section::Mutex;
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 
-use crate::gpio::{self, GpioPin, OutputType, Pull};
+use crate::gpio::{self, GpioPin};
+#[cfg(feature = "runtime-config")]
+use crate::gpio::{OutputType, Pull};
 use crate::pac;
 use crate::rcc;
 
@@ -170,9 +172,15 @@ macro_rules! impl_i2s {
                 let sr = unsafe { &*pac::Sysreg::ptr() };
                 sr.cmu_i2scksel().modify(|_, w| unsafe { w.$ckfield().bits(v) });
             }
-            fn fcg_bit() -> u32 { $fcg_bit }
-            fn index() -> usize { $idx }
-            fn tx_dma_source() -> u32 { $tx_src }
+            fn fcg_bit() -> u32 {
+                $fcg_bit
+            }
+            fn index() -> usize {
+                $idx
+            }
+            fn tx_dma_source() -> u32 {
+                $tx_src
+            }
         }
         impl Instance for crate::chips::hc32f460::peripherals::$name {}
     };
@@ -185,39 +193,48 @@ impl_i2s!(I2S4, I2s4, i2s4cksel, 15, 3, 409);
 
 macro_rules! impl_i2s_pin {
     (mclk, $pin:ident, $i2s:ident, $af:expr) => {
-        impl MclkPin<crate::chips::hc32f460::peripherals::$i2s>
-            for crate::chips::hc32f460::peripherals::$pin
-        { fn af() -> u8 { $af } }
+        impl MclkPin<crate::chips::hc32f460::peripherals::$i2s> for crate::chips::hc32f460::peripherals::$pin {
+            fn af() -> u8 {
+                $af
+            }
+        }
     };
     (ck, $pin:ident, $i2s:ident, $af:expr) => {
-        impl CkPin<crate::chips::hc32f460::peripherals::$i2s>
-            for crate::chips::hc32f460::peripherals::$pin
-        { fn af() -> u8 { $af } }
+        impl CkPin<crate::chips::hc32f460::peripherals::$i2s> for crate::chips::hc32f460::peripherals::$pin {
+            fn af() -> u8 {
+                $af
+            }
+        }
     };
     (ws, $pin:ident, $i2s:ident, $af:expr) => {
-        impl WsPin<crate::chips::hc32f460::peripherals::$i2s>
-            for crate::chips::hc32f460::peripherals::$pin
-        { fn af() -> u8 { $af } }
+        impl WsPin<crate::chips::hc32f460::peripherals::$i2s> for crate::chips::hc32f460::peripherals::$pin {
+            fn af() -> u8 {
+                $af
+            }
+        }
     };
     (sd, $pin:ident, $i2s:ident, $af:expr) => {
-        impl SdPin<crate::chips::hc32f460::peripherals::$i2s>
-            for crate::chips::hc32f460::peripherals::$pin
-        { fn af() -> u8 { $af } }
+        impl SdPin<crate::chips::hc32f460::peripherals::$i2s> for crate::chips::hc32f460::peripherals::$pin {
+            fn af() -> u8 {
+                $af
+            }
+        }
     };
 }
 
 // From `hc32f460xe-pinctrl.dtsi` — only the pins actually wired on the
 // C1 board are exposed. Extend here if future boards use other pins.
 impl_i2s_pin!(mclk, PB12, I2S3, 10);
-impl_i2s_pin!(ck,   PB13, I2S3, 55);
-impl_i2s_pin!(ws,   PB14, I2S3, 54);
-impl_i2s_pin!(sd,   PB15, I2S3, 52);
+impl_i2s_pin!(ck, PB13, I2S3, 55);
+impl_i2s_pin!(ws, PB14, I2S3, 54);
+impl_i2s_pin!(sd, PB15, I2S3, 52);
 
 // ---- Per-instance TX state ---------------------------------------------------
 
 /// Value stored in `CMU_I2SCKSEL[I2SxCKSEL]` to pick the PLLxP source
 /// (matches Zephyr's `LL_CMU_I2S_CLKSEL_PLL_P`). With `CTRL.I2SPLLSEL = 1`
 /// this resolves to UPLL_P (our I2S source clock).
+#[cfg(feature = "runtime-config")]
 const CKSEL_PLL_P: u8 = 0xB;
 
 /// Hardware TX FIFO watermark. We match Zephyr's pattern exactly:
@@ -329,26 +346,54 @@ impl TxState {
 
     /// Peek at the currently-active slot (head).
     fn head_slot(&self) -> Option<TxSlot> {
-        if self.count == 0 { None } else { self.slots[self.head as usize] }
+        if self.count == 0 {
+            None
+        } else {
+            self.slots[self.head as usize]
+        }
     }
 }
 
 static TX_STATES: [Mutex<Cell<TxState>>; I2S_COUNT] = [
     Mutex::new(Cell::new(TxState {
-        next_gen: 0, retired: 0, slots: [None; QUEUE_DEPTH], head: 0, count: 0,
-        tx_ch: 0xFF, txbuf_addr: 0, instance_idx: 0,
+        next_gen: 0,
+        retired: 0,
+        slots: [None; QUEUE_DEPTH],
+        head: 0,
+        count: 0,
+        tx_ch: 0xFF,
+        txbuf_addr: 0,
+        instance_idx: 0,
     })),
     Mutex::new(Cell::new(TxState {
-        next_gen: 0, retired: 0, slots: [None; QUEUE_DEPTH], head: 0, count: 0,
-        tx_ch: 0xFF, txbuf_addr: 0, instance_idx: 1,
+        next_gen: 0,
+        retired: 0,
+        slots: [None; QUEUE_DEPTH],
+        head: 0,
+        count: 0,
+        tx_ch: 0xFF,
+        txbuf_addr: 0,
+        instance_idx: 1,
     })),
     Mutex::new(Cell::new(TxState {
-        next_gen: 0, retired: 0, slots: [None; QUEUE_DEPTH], head: 0, count: 0,
-        tx_ch: 0xFF, txbuf_addr: 0, instance_idx: 2,
+        next_gen: 0,
+        retired: 0,
+        slots: [None; QUEUE_DEPTH],
+        head: 0,
+        count: 0,
+        tx_ch: 0xFF,
+        txbuf_addr: 0,
+        instance_idx: 2,
     })),
     Mutex::new(Cell::new(TxState {
-        next_gen: 0, retired: 0, slots: [None; QUEUE_DEPTH], head: 0, count: 0,
-        tx_ch: 0xFF, txbuf_addr: 0, instance_idx: 3,
+        next_gen: 0,
+        retired: 0,
+        slots: [None; QUEUE_DEPTH],
+        head: 0,
+        count: 0,
+        tx_ch: 0xFF,
+        txbuf_addr: 0,
+        instance_idx: 3,
     })),
 ];
 
@@ -379,6 +424,7 @@ pub static TC_REARM: [core::sync::atomic::AtomicU32; I2S_COUNT] = [
 ///   `divider = UPLL_P / (256 * fs) = I2SCLK / (bit_clk * 8)`
 /// where `bit_clk = fs * channels * data_bits` — this is the same
 /// arithmetic Zephyr's `i2s_hc32_set_clock` performs.
+#[cfg(feature = "runtime-config")]
 fn compute_clk_div(freq_in: u32, bit_clk_freq: u32) -> Result<(u8, bool), I2sError> {
     if freq_in == 0 {
         return Err(I2sError::NoSourceClock);
@@ -404,6 +450,7 @@ fn compute_clk_div(freq_in: u32, bit_clk_freq: u32) -> Result<(u8, bool), I2sErr
 
 /// Convert the `DataLength` enum to the number of wire bits — used for
 /// `bit_clk = fs * channels * bits`.
+#[cfg(feature = "runtime-config")]
 fn data_len_bits(dl: DataLength) -> u32 {
     match dl {
         DataLength::Bits16 => 16,
@@ -420,6 +467,62 @@ pub struct I2s<'d, T: Instance> {
     tx_ch: u8,
 }
 
+#[cfg(feature = "static-config")]
+#[derive(Clone, Copy)]
+struct StaticI2sConfig {
+    mclk_port: u8,
+    mclk_pin: u8,
+    mclk_pcr: u16,
+    mclk_pfsr: u16,
+    ck_port: u8,
+    ck_pin: u8,
+    ck_pcr: u16,
+    ck_pfsr: u16,
+    ws_port: u8,
+    ws_pin: u8,
+    ws_pcr: u16,
+    ws_pfsr: u16,
+    sd_port: u8,
+    sd_pin: u8,
+    sd_pcr: u16,
+    sd_pfsr: u16,
+    cksel: u32,
+    cfgr: u32,
+    pr: u32,
+    ctrl_init: u32,
+    tx_dma_source: u32,
+}
+
+#[cfg(feature = "static-config")]
+fn static_i2s_config(index: usize) -> Option<StaticI2sConfig> {
+    match index {
+        2 if crate::board_config::i2s3::ENABLED => Some(StaticI2sConfig {
+            mclk_port: crate::board_config::i2s3::MCLK_PORT,
+            mclk_pin: crate::board_config::i2s3::MCLK_PIN,
+            mclk_pcr: crate::board_config::i2s3::MCLK_PCR,
+            mclk_pfsr: crate::board_config::i2s3::MCLK_PFSR,
+            ck_port: crate::board_config::i2s3::CK_PORT,
+            ck_pin: crate::board_config::i2s3::CK_PIN,
+            ck_pcr: crate::board_config::i2s3::CK_PCR,
+            ck_pfsr: crate::board_config::i2s3::CK_PFSR,
+            ws_port: crate::board_config::i2s3::WS_PORT,
+            ws_pin: crate::board_config::i2s3::WS_PIN,
+            ws_pcr: crate::board_config::i2s3::WS_PCR,
+            ws_pfsr: crate::board_config::i2s3::WS_PFSR,
+            sd_port: crate::board_config::i2s3::SD_PORT,
+            sd_pin: crate::board_config::i2s3::SD_PIN,
+            sd_pcr: crate::board_config::i2s3::SD_PCR,
+            sd_pfsr: crate::board_config::i2s3::SD_PFSR,
+            cksel: crate::board_config::i2s3::CKSEL,
+            cfgr: crate::board_config::i2s3::CFGR,
+            pr: crate::board_config::i2s3::PR,
+            ctrl_init: crate::board_config::i2s3::CTRL_INIT,
+            tx_dma_source: crate::board_config::i2s3::TX_DMA_SOURCE,
+        }),
+        _ => None,
+    }
+}
+
 impl<'d, T: Instance> I2s<'d, T> {
     /// Build a TX-only, DMA-backed master playback driver.
     ///
@@ -428,13 +531,7 @@ impl<'d, T: Instance> I2s<'d, T> {
     /// reprogrammed on every transfer — callers don't need to touch AOS or
     /// DMA registers themselves.
     #[cfg(dma)]
-    pub fn new_tx_dma<
-        MCK: MclkPin<T>,
-        CK: CkPin<T>,
-        WS: WsPin<T>,
-        SD: SdPin<T>,
-        TX: dma::Channel,
-    >(
+    pub fn new_tx_dma<MCK: MclkPin<T>, CK: CkPin<T>, WS: WsPin<T>, SD: SdPin<T>, TX: dma::Channel>(
         _i2s: Peri<'d, T>,
         mck: Peri<'d, MCK>,
         ck: Peri<'d, CK>,
@@ -443,115 +540,225 @@ impl<'d, T: Instance> I2s<'d, T> {
         tx_dma: Peri<'d, TX>,
         config: Config,
     ) -> Result<Self, I2sError> {
-        // --- Enable peripheral clock and source ---
-        rcc::enable_peripheral(1, 1 << T::fcg_bit());
-        T::set_cksel(CKSEL_PLL_P);
+        #[cfg(feature = "static-config")]
+        if let Some(static_config) = static_i2s_config(T::index()) {
+            let _ = (mck, ck, ws, sd, config);
 
-        // --- GPIO alternate functions ---
-        if config.master_clock {
-            gpio::configure_pin(mck.port(), mck.pin(), gpio::Mode::Alternate(MCK::af()), Pull::None, OutputType::PushPull);
-        }
-        gpio::configure_pin(ck.port(), ck.pin(), gpio::Mode::Alternate(CK::af()), Pull::None, OutputType::PushPull);
-        gpio::configure_pin(ws.port(), ws.pin(), gpio::Mode::Alternate(WS::af()), Pull::None, OutputType::PushPull);
-        gpio::configure_pin(sd.port(), sd.pin(), gpio::Mode::Alternate(SD::af()), Pull::None, OutputType::PushPull);
+            rcc::enable_peripheral(1, 1 << T::fcg_bit());
+            T::set_cksel(static_config.cksel as u8);
 
-        // --- Compute clock divider up front so the constructor fails fast
-        //     for obviously-wrong sample rates. ---
-        let freq_in = rcc::upll_p_freq();
-        let channels: u32 = 2;
-        let bit_clk = config.sample_rate
-            .checked_mul(channels)
-            .and_then(|v| v.checked_mul(data_len_bits(config.data_length)))
-            .ok_or(I2sError::ClockOutOfRange)?;
-        let (i2s_div, odd) = compute_clk_div(freq_in, bit_clk)?;
+            gpio::configure_pin_raw(
+                gpio::port_from_index(static_config.mclk_port),
+                static_config.mclk_pin,
+                static_config.mclk_pcr,
+                static_config.mclk_pfsr,
+            );
+            gpio::configure_pin_raw(
+                gpio::port_from_index(static_config.ck_port),
+                static_config.ck_pin,
+                static_config.ck_pcr,
+                static_config.ck_pfsr,
+            );
+            gpio::configure_pin_raw(
+                gpio::port_from_index(static_config.ws_port),
+                static_config.ws_pin,
+                static_config.ws_pcr,
+                static_config.ws_pfsr,
+            );
+            gpio::configure_pin_raw(
+                gpio::port_from_index(static_config.sd_port),
+                static_config.sd_pin,
+                static_config.sd_pcr,
+                static_config.sd_pfsr,
+            );
 
-        let r = T::regs();
+            let r = T::regs();
+            r.ctrl().modify(|_, w| w.txe().clear_bit().rxe().clear_bit());
+            r.ctrl().modify(|_, w| w.fifor().set_bit());
+            r.er().write(|w| w.txerr().set_bit().rxerr().set_bit());
+            r.cfgr().write(|w| unsafe { w.bits(static_config.cfgr) });
+            r.pr().write(|w| unsafe { w.bits(static_config.pr) });
+            r.ctrl().write(|w| unsafe { w.bits(static_config.ctrl_init) });
 
-        // Disable TX/RX and clear FIFOs before reconfiguring. `CTRL.FIFOR`
-        // is a self-clearing FIFO-reset pulse — pulsing it also flushes any
-        // stale samples a previous owner (MCUBoot, self after reset) might
-        // have left in TXBUF.
-        r.ctrl().modify(|_, w| w.txe().clear_bit().rxe().clear_bit());
-        r.ctrl().modify(|_, w| w.fifor().set_bit());
-        r.er().write(|w| w.txerr().set_bit().rxerr().set_bit());
+            let tx_ch = (*tx_dma).global_index() as u8;
+            unsafe {
+                dma::set_trigger_source(tx_ch as usize, static_config.tx_dma_source);
+            }
+            core::mem::forget(tx_dma);
 
-        // --- CFGR: standard, data length, channel length ---
-        r.cfgr().write(|w| unsafe {
-            w.i2sstd().bits(config.standard as u8)
-                .datlen().bits(config.data_length as u8)
-                .chlen().bit(config.channel_length == ChannelLength::Bits32)
-                .pcmsync().clear_bit()
-        });
+            critical_section::with(|cs| {
+                let cell = &TX_STATES[T::index()];
+                let s = TxState {
+                    next_gen: 0,
+                    retired: 0,
+                    slots: [None; QUEUE_DEPTH],
+                    head: 0,
+                    count: 0,
+                    tx_ch,
+                    txbuf_addr: r.txbuf() as *const _ as u32,
+                    instance_idx: T::index() as u8,
+                };
+                cell.borrow(cs).set(s);
+            });
 
-        // --- PR: clock divider ---
-        r.pr().write(|w| unsafe { w.i2sdiv().bits(i2s_div) });
+            unsafe {
+                dma::set_channel_callback(tx_ch as usize, Some(Self::on_dma_complete));
+            }
 
-        // --- CTRL: master, I2SPLLSEL=UPLL, watermark, ODD ---
-        //
-        // We deliberately *defer* CKOE/LRCKOE/SDOE until `enable_tx()`: the
-        // HC32 I2S peripheral only arms the TXBA→TXIRQOUT pulse generator on
-        // the same register write that sets TXE. Zephyr's `tx_stream_start`
-        // works because it flips `TXE | CKOE | LRCKOE | SDOE` in one STR.
-        // If we pre-enable CKOE/LRCKOE/SDOE here, the edge never fires on
-        // TXE alone, DMA never gets triggered, and audio is dead.
-        r.ctrl().write(|w| unsafe {
-            let w = w
-                .wms().clear_bit()              // 0 = master
-                .odd().bit(odd)
-                .mckoe().bit(config.master_clock)
-                .sdoe().clear_bit()             // set at start time
-                .lrckoe().clear_bit()           // set at start time
-                .ckoe().clear_bit()             // set at start time
-                .duplex().clear_bit()           // single-direction (TX)
-                .i2spllsel().set_bit()          // 1 = UPLL
-                .clksel().clear_bit()
-                .txbirqwl().bits(WL_IDLE)
-                .fifor().clear_bit()
-                .eie().clear_bit()
-                .txie().clear_bit()             // AOS-only gating; we use DMA
-                .txe().clear_bit()              // enabled later by write()
-                .rxe().clear_bit();
-            if config.mode == Mode::Slave { w.wms().set_bit() } else { w }
-        });
-
-        // --- DMA setup ---
-        let tx_ch = (*tx_dma).global_index() as u8;
-
-        // Point AOS at I2S TX. The TX_IRQ line acts as the DMA trigger
-        // whenever TXBUF has ≤ TX_WATERMARK words — same mechanism Zephyr
-        // uses via `HC32_DMA_SLOT_I2Sx_TX`.
-        unsafe {
-            dma::set_trigger_source(tx_ch as usize, T::tx_dma_source());
-        }
-        // Driver owns the channel for its lifetime.
-        core::mem::forget(tx_dma);
-
-        // Prime the per-instance state.
-        critical_section::with(|cs| {
-            let cell = &TX_STATES[T::index()];
-            let s = TxState {
-                next_gen: 0,
-                retired: 0,
-                slots: [None; QUEUE_DEPTH],
-                head: 0,
-                count: 0,
+            return Ok(Self {
+                _phantom: PhantomData,
                 tx_ch,
-                txbuf_addr: r.txbuf() as *const _ as u32,
-                instance_idx: T::index() as u8,
-            };
-            cell.borrow(cs).set(s);
-        });
-
-        // Install the DMA TC callback so the ISR can chain pending→active
-        // without waiting for the async task to wake up.
-        unsafe {
-            dma::set_channel_callback(tx_ch as usize, Some(Self::on_dma_complete));
+            });
         }
 
-        Ok(Self {
-            _phantom: PhantomData,
-            tx_ch,
-        })
+        #[cfg(feature = "runtime-config")]
+        {
+            // --- Enable peripheral clock and source ---
+            rcc::enable_peripheral(1, 1 << T::fcg_bit());
+            T::set_cksel(CKSEL_PLL_P);
+
+            // --- GPIO alternate functions ---
+            if config.master_clock {
+                gpio::configure_pin(
+                    mck.port(),
+                    mck.pin(),
+                    gpio::Mode::Alternate(MCK::af()),
+                    Pull::None,
+                    OutputType::PushPull,
+                );
+            }
+            gpio::configure_pin(
+                ck.port(),
+                ck.pin(),
+                gpio::Mode::Alternate(CK::af()),
+                Pull::None,
+                OutputType::PushPull,
+            );
+            gpio::configure_pin(
+                ws.port(),
+                ws.pin(),
+                gpio::Mode::Alternate(WS::af()),
+                Pull::None,
+                OutputType::PushPull,
+            );
+            gpio::configure_pin(
+                sd.port(),
+                sd.pin(),
+                gpio::Mode::Alternate(SD::af()),
+                Pull::None,
+                OutputType::PushPull,
+            );
+
+            // --- Compute clock divider up front so the constructor fails fast
+            //     for obviously-wrong sample rates. ---
+            let freq_in = rcc::upll_p_freq();
+            let channels: u32 = 2;
+            let bit_clk = config
+                .sample_rate
+                .checked_mul(channels)
+                .and_then(|v| v.checked_mul(data_len_bits(config.data_length)))
+                .ok_or(I2sError::ClockOutOfRange)?;
+            let (i2s_div, odd) = compute_clk_div(freq_in, bit_clk)?;
+
+            let r = T::regs();
+
+            // Disable TX/RX and clear FIFOs before reconfiguring.
+            r.ctrl().modify(|_, w| w.txe().clear_bit().rxe().clear_bit());
+            r.ctrl().modify(|_, w| w.fifor().set_bit());
+            r.er().write(|w| w.txerr().set_bit().rxerr().set_bit());
+
+            // --- CFGR: standard, data length, channel length ---
+            r.cfgr().write(|w| unsafe {
+                w.i2sstd()
+                    .bits(config.standard as u8)
+                    .datlen()
+                    .bits(config.data_length as u8)
+                    .chlen()
+                    .bit(config.channel_length == ChannelLength::Bits32)
+                    .pcmsync()
+                    .clear_bit()
+            });
+
+            // --- PR: clock divider ---
+            r.pr().write(|w| unsafe { w.i2sdiv().bits(i2s_div) });
+
+            // --- CTRL: master, I2SPLLSEL=UPLL, watermark, ODD ---
+            r.ctrl().write(|w| unsafe {
+                let w = w
+                    .wms()
+                    .clear_bit()
+                    .odd()
+                    .bit(odd)
+                    .mckoe()
+                    .bit(config.master_clock)
+                    .sdoe()
+                    .clear_bit()
+                    .lrckoe()
+                    .clear_bit()
+                    .ckoe()
+                    .clear_bit()
+                    .duplex()
+                    .clear_bit()
+                    .i2spllsel()
+                    .set_bit()
+                    .clksel()
+                    .clear_bit()
+                    .txbirqwl()
+                    .bits(WL_IDLE)
+                    .fifor()
+                    .clear_bit()
+                    .eie()
+                    .clear_bit()
+                    .txie()
+                    .clear_bit()
+                    .txe()
+                    .clear_bit()
+                    .rxe()
+                    .clear_bit();
+                if config.mode == Mode::Slave {
+                    w.wms().set_bit()
+                } else {
+                    w
+                }
+            });
+
+            // --- DMA setup ---
+            let tx_ch = (*tx_dma).global_index() as u8;
+
+            unsafe {
+                dma::set_trigger_source(tx_ch as usize, T::tx_dma_source());
+            }
+            core::mem::forget(tx_dma);
+
+            critical_section::with(|cs| {
+                let cell = &TX_STATES[T::index()];
+                let s = TxState {
+                    next_gen: 0,
+                    retired: 0,
+                    slots: [None; QUEUE_DEPTH],
+                    head: 0,
+                    count: 0,
+                    tx_ch,
+                    txbuf_addr: r.txbuf() as *const _ as u32,
+                    instance_idx: T::index() as u8,
+                };
+                cell.borrow(cs).set(s);
+            });
+
+            unsafe {
+                dma::set_channel_callback(tx_ch as usize, Some(Self::on_dma_complete));
+            }
+
+            return Ok(Self {
+                _phantom: PhantomData,
+                tx_ch,
+            });
+        }
+
+        #[cfg(not(feature = "runtime-config"))]
+        {
+            panic!("I2S instance is not enabled in the static board config");
+        }
     }
 
     /// Enqueue `buf` for playback. Returns as soon as the buffer has
@@ -657,7 +864,11 @@ impl<'d, T: Instance> I2s<'d, T> {
                     let s = TX_STATES[idx].borrow(cs).get();
                     s.count == 0
                 });
-                if idle { Poll::Ready(()) } else { Poll::Pending }
+                if idle {
+                    Poll::Ready(())
+                } else {
+                    Poll::Pending
+                }
             }
         })
         .await;
@@ -725,12 +936,18 @@ impl<'d, T: Instance> I2s<'d, T> {
         //      next clip would never start, which is the bug this path
         //      used to hit on preemption).
         r.ctrl().modify(|_, w| unsafe {
-            w.txie().clear_bit()
-                .txe().clear_bit()
-                .ckoe().clear_bit()
-                .lrckoe().clear_bit()
-                .sdoe().clear_bit()
-                .txbirqwl().bits(WL_IDLE)
+            w.txie()
+                .clear_bit()
+                .txe()
+                .clear_bit()
+                .ckoe()
+                .clear_bit()
+                .lrckoe()
+                .clear_bit()
+                .sdoe()
+                .clear_bit()
+                .txbirqwl()
+                .bits(WL_IDLE)
         });
         // FIFO reset is a pulse bit — writing 1 drops whatever half-
         // drained samples the shifter was still holding so the next
@@ -740,11 +957,11 @@ impl<'d, T: Instance> I2s<'d, T> {
         // 2. Abort the DMA side.
         #[cfg(dma)]
         {
-            let tx_ch = critical_section::with(|cs| {
-                TX_STATES[idx].borrow(cs).get().tx_ch
-            });
+            let tx_ch = critical_section::with(|cs| TX_STATES[idx].borrow(cs).get().tx_ch);
             if tx_ch != 0xFF {
-                unsafe { dma::channel_disable(tx_ch as usize); }
+                unsafe {
+                    dma::channel_disable(tx_ch as usize);
+                }
             }
         }
 
@@ -763,7 +980,9 @@ impl<'d, T: Instance> I2s<'d, T> {
         TX_WAKERS[idx].wake();
     }
 
-    fn instance_idx(&self) -> usize { T::index() }
+    fn instance_idx(&self) -> usize {
+        T::index()
+    }
 
     /// DMA TC ISR callback: pop the just-finished head off the ring,
     /// then — if there's still a buffer behind it — arm DMA and
@@ -855,8 +1074,8 @@ fn arm_dma<T: Instance>(slot: TxSlot) {
                 tx_ch,
                 slot.ptr as u32,
                 txbuf_addr,
-                1,                       // block size (1 transfer per trigger)
-                slot.len as u16,         // total transfer count (samples)
+                1,               // block size (1 transfer per trigger)
+                slot.len as u16, // total transfer count (samples)
                 CHCTL,
             );
             dma::set_trigger_source(tx_ch, T::tx_dma_source());
@@ -881,8 +1100,8 @@ fn reload_dma<T: Instance>(slot: TxSlot) {
             tx_ch,
             slot.ptr as u32,
             txbuf_addr,
-            1,                   // block size (1 transfer per trigger)
-            slot.len as u16,     // transfer count = number of samples
+            1,               // block size (1 transfer per trigger)
+            slot.len as u16, // transfer count = number of samples
         );
     }
 }
@@ -914,12 +1133,8 @@ fn enable_tx<T: Instance>() {
     // 2. `TXE | CKOE | LRCKOE | SDOE` in a single register write —
     //    mandatory on HC32F460. Splitting it across multiple stores
     //    fails to arm the TXIRQOUT generator on first start.
-    r.ctrl().modify(|_, w| {
-        w.txe().set_bit()
-            .ckoe().set_bit()
-            .lrckoe().set_bit()
-            .sdoe().set_bit()
-    });
+    r.ctrl()
+        .modify(|_, w| w.txe().set_bit().ckoe().set_bit().lrckoe().set_bit().sdoe().set_bit());
 
     // 3. Prime the FIFO with one zero sample *before* arming TXIE. With
     //    `WL = 1`:

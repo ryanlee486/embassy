@@ -4,6 +4,9 @@
 #[cfg(not(hc32f460))]
 compile_error!("No chip feature selected. Enable exactly one of: hc32f460");
 
+#[cfg(not(any(feature = "static-config", feature = "runtime-config")))]
+compile_error!("Enable at least one peripheral configuration mode: static-config or runtime-config");
+
 // Cortex-M pre_init hook: runs BEFORE .bss/.data init (before any Rust code).
 //
 // When chain-loading from MCUBoot, the bootloader leaves MPU regions active
@@ -57,16 +60,16 @@ core::arch::global_asm!(
     // 4. Disable all 8 MPU regions — MCUBoot region 2 otherwise marks
     //    0x1FFF_8000..0x1FFF_80FF as read-only, which traps the
     //    cortex-m-rt `.bss` zero loop in a bus fault.
-    "ldr  r3, =0xE000ED94",   // MPU_CTRL address
+    "ldr  r3, =0xE000ED94", // MPU_CTRL address
     "mov  r1, #0",
     "mov  r2, #0",
     "1:",
-    "str  r2, [r3, #4]",      // MPU_RNR = region number
-    "str  r1, [r3, #12]",     // MPU_RASR = 0 (disable region)
+    "str  r2, [r3, #4]",  // MPU_RNR = region number
+    "str  r1, [r3, #12]", // MPU_RASR = 0 (disable region)
     "adds r2, r2, #1",
     "cmp  r2, #8",
     "bne  1b",
-    "str  r1, [r3]",          // MPU_CTRL = 0
+    "str  r1, [r3]", // MPU_CTRL = 0
     "dsb  sy",
     "isb  sy",
     "bx   lr",
@@ -117,6 +120,11 @@ pub mod i2c;
 pub mod flash;
 
 pub mod crc;
+
+#[cfg(feature = "static-config")]
+pub mod board_config {
+    include!(concat!(env!("OUT_DIR"), "/hdsc_board_config.rs"));
+}
 
 #[cfg(feature = "_time-driver")]
 mod time_driver;

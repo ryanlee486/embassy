@@ -39,7 +39,9 @@ use core::task::Poll;
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 
-use crate::gpio::{self, GpioPin, Level, Mode, Output, OutputType, Pull};
+use crate::gpio::{self, GpioPin, Level, Output, OutputType};
+#[cfg(feature = "runtime-config")]
+use crate::gpio::{Mode, Pull};
 use crate::rcc;
 
 #[cfg(dma)]
@@ -56,6 +58,7 @@ const CFG2_OFFSET: usize = 0x18;
 // CR1
 #[allow(unused)]
 const CR1_SPIMDS: u32 = 1 << 0; // 0 = NSS_HARD (4-wire), 1 = NSS_SOFT (3-wire)
+#[cfg(feature = "runtime-config")]
 const CR1_MSTR: u32 = 1 << 3;
 const CR1_SPE: u32 = 1 << 6;
 const CR1_EIE: u32 = 1 << 8;
@@ -66,9 +69,13 @@ const CR1_RXIE: u32 = 1 << 10;
 // SPRDTD=0 means "read DR returns RX shift register" (normal full-duplex).
 
 // CFG2 layout: CPHA(0) CPOL(1) MBR[4:2] SSA[6:5] DSIZE[11:8] LSBF(12) ...
+#[cfg(feature = "runtime-config")]
 const CFG2_CPHA: u32 = 1 << 0;
+#[cfg(feature = "runtime-config")]
 const CFG2_CPOL: u32 = 1 << 1;
+#[cfg(feature = "runtime-config")]
 const CFG2_LSBF: u32 = 1 << 12;
+#[cfg(feature = "runtime-config")]
 const CFG2_DSIZE_8BIT: u32 = 0x4 << 8;
 
 // SR
@@ -187,18 +194,42 @@ macro_rules! impl_spi {
      $tx_src:expr, $rx_src:expr, $err_src:expr,
      $tx_irq:expr, $rx_irq:expr, $err_irq:expr) => {
         impl SealedInstance for crate::chips::hc32f460::peripherals::$name {
-            fn base_addr() -> u32 { $base }
-            fn fcg_reg() -> u32 { $fcg_reg }
-            fn fcg_bit() -> u32 { $fcg_bit }
-            fn index() -> usize { $idx }
-            fn tx_dma_source() -> u32 { $tx_src }
-            fn rx_dma_source() -> u32 { $rx_src }
-            fn tx_irq() -> u16 { $tx_irq }
-            fn rx_irq() -> u16 { $rx_irq }
-            fn err_irq() -> u16 { $err_irq }
-            fn tx_src() -> u32 { $tx_src }
-            fn rx_src() -> u32 { $rx_src }
-            fn err_src() -> u32 { $err_src }
+            fn base_addr() -> u32 {
+                $base
+            }
+            fn fcg_reg() -> u32 {
+                $fcg_reg
+            }
+            fn fcg_bit() -> u32 {
+                $fcg_bit
+            }
+            fn index() -> usize {
+                $idx
+            }
+            fn tx_dma_source() -> u32 {
+                $tx_src
+            }
+            fn rx_dma_source() -> u32 {
+                $rx_src
+            }
+            fn tx_irq() -> u16 {
+                $tx_irq
+            }
+            fn rx_irq() -> u16 {
+                $rx_irq
+            }
+            fn err_irq() -> u16 {
+                $err_irq
+            }
+            fn tx_src() -> u32 {
+                $tx_src
+            }
+            fn rx_src() -> u32 {
+                $rx_src
+            }
+            fn err_src() -> u32 {
+                $err_src
+            }
         }
         impl Instance for crate::chips::hc32f460::peripherals::$name {}
     };
@@ -206,19 +237,25 @@ macro_rules! impl_spi {
 
 macro_rules! impl_spi_pin {
     (sck, $pin:ident, $spi:ident, $af:expr) => {
-        impl SckPin<crate::chips::hc32f460::peripherals::$spi>
-            for crate::chips::hc32f460::peripherals::$pin
-        { fn af() -> u8 { $af } }
+        impl SckPin<crate::chips::hc32f460::peripherals::$spi> for crate::chips::hc32f460::peripherals::$pin {
+            fn af() -> u8 {
+                $af
+            }
+        }
     };
     (mosi, $pin:ident, $spi:ident, $af:expr) => {
-        impl MosiPin<crate::chips::hc32f460::peripherals::$spi>
-            for crate::chips::hc32f460::peripherals::$pin
-        { fn af() -> u8 { $af } }
+        impl MosiPin<crate::chips::hc32f460::peripherals::$spi> for crate::chips::hc32f460::peripherals::$pin {
+            fn af() -> u8 {
+                $af
+            }
+        }
     };
     (miso, $pin:ident, $spi:ident, $af:expr) => {
-        impl MisoPin<crate::chips::hc32f460::peripherals::$spi>
-            for crate::chips::hc32f460::peripherals::$pin
-        { fn af() -> u8 { $af } }
+        impl MisoPin<crate::chips::hc32f460::peripherals::$spi> for crate::chips::hc32f460::peripherals::$pin {
+            fn af() -> u8 {
+                $af
+            }
+        }
     };
 }
 
@@ -230,16 +267,14 @@ macro_rules! impl_spi_pin {
 // Dedicated INTC IRQ lines (not claimed by other drivers in DefaultIrqs):
 //   SPI1: TX=INT013, RX=INT014, ERR=INT012
 //   SPI3: TX=INT016, RX=INT017, ERR=INT015
-impl_spi!(SPI1, 0x4001_C000, 1, 16, 0,
-    300, 299, 302, 13, 14, 12);
-impl_spi!(SPI3, 0x4002_0000, 1, 18, 1,
-    310, 309, 312, 16, 17, 15);
+impl_spi!(SPI1, 0x4001_C000, 1, 16, 0, 300, 299, 302, 13, 14, 12);
+impl_spi!(SPI3, 0x4002_0000, 1, 18, 1, 310, 309, 312, 16, 17, 15);
 
 // Pin-AF mappings from `hc32f460xe-pinctrl.dtsi`.
-impl_spi_pin!(sck,  PA5,  SPI1, 43);
-impl_spi_pin!(miso, PA6,  SPI1, 41);
-impl_spi_pin!(mosi, PA7,  SPI1, 40);
-impl_spi_pin!(sck,  PB13, SPI3, 43);
+impl_spi_pin!(sck, PA5, SPI1, 43);
+impl_spi_pin!(miso, PA6, SPI1, 41);
+impl_spi_pin!(mosi, PA7, SPI1, 40);
+impl_spi_pin!(sck, PB13, SPI3, 43);
 impl_spi_pin!(miso, PB14, SPI3, 41);
 impl_spi_pin!(mosi, PB15, SPI3, 40);
 
@@ -269,8 +304,57 @@ pub struct Spi<'d, T: Instance> {
     cs: Output<'d>,
 }
 
+#[cfg(feature = "static-config")]
+#[derive(Clone, Copy)]
+struct StaticSpiConfig {
+    sck_port: u8,
+    sck_pin: u8,
+    sck_pcr: u16,
+    sck_pfsr: u16,
+    mosi_port: u8,
+    mosi_pin: u8,
+    mosi_pcr: u16,
+    mosi_pfsr: u16,
+    miso_port: u8,
+    miso_pin: u8,
+    miso_pcr: u16,
+    miso_pfsr: u16,
+    cfg1: u32,
+    cfg2: u32,
+    cr1_init: u32,
+    tx_dma_source: u32,
+    rx_dma_source: u32,
+}
+
+#[cfg(feature = "static-config")]
+fn static_spi_config(base: u32) -> Option<StaticSpiConfig> {
+    match base {
+        0x4001_C000 if crate::board_config::spi1::ENABLED => Some(StaticSpiConfig {
+            sck_port: crate::board_config::spi1::SCK_PORT,
+            sck_pin: crate::board_config::spi1::SCK_PIN,
+            sck_pcr: crate::board_config::spi1::SCK_PCR,
+            sck_pfsr: crate::board_config::spi1::SCK_PFSR,
+            mosi_port: crate::board_config::spi1::MOSI_PORT,
+            mosi_pin: crate::board_config::spi1::MOSI_PIN,
+            mosi_pcr: crate::board_config::spi1::MOSI_PCR,
+            mosi_pfsr: crate::board_config::spi1::MOSI_PFSR,
+            miso_port: crate::board_config::spi1::MISO_PORT,
+            miso_pin: crate::board_config::spi1::MISO_PIN,
+            miso_pcr: crate::board_config::spi1::MISO_PCR,
+            miso_pfsr: crate::board_config::spi1::MISO_PFSR,
+            cfg1: crate::board_config::spi1::CFG1,
+            cfg2: crate::board_config::spi1::CFG2,
+            cr1_init: crate::board_config::spi1::CR1_INIT,
+            tx_dma_source: crate::board_config::spi1::TX_DMA_SOURCE,
+            rx_dma_source: crate::board_config::spi1::RX_DMA_SOURCE,
+        }),
+        _ => None,
+    }
+}
+
 /// Pick the largest `MBR` prescaler such that `pclk1 / 2^(mbr+1) <= target`.
 /// The user manual says baudrate = `f_pclk / 2^(MBR+1)`, MBR = 0..7.
+#[cfg(feature = "runtime-config")]
 fn compute_mbr(pclk1: u32, target_freq: u32) -> u8 {
     for mbr in 0u8..8 {
         let div = 2u32 << mbr;
@@ -306,8 +390,7 @@ impl<'d, T: Instance> Spi<'d, T> {
     /// `&dma2 2 / &dma2 3`), `SPI1` should pair with `DMA2_CH2` (tx) and
     /// `DMA2_CH3` (rx).
     #[cfg(dma)]
-    pub fn new_dma<SCK: SckPin<T>, MOSI: MosiPin<T>, MISO: MisoPin<T>,
-                   TX: dma::Channel, RX: dma::Channel>(
+    pub fn new_dma<SCK: SckPin<T>, MOSI: MosiPin<T>, MISO: MisoPin<T>, TX: dma::Channel, RX: dma::Channel>(
         _spi: Peri<'d, T>,
         sck_pin: Peri<'d, SCK>,
         mosi_pin: Peri<'d, MOSI>,
@@ -322,8 +405,20 @@ impl<'d, T: Instance> Spi<'d, T> {
         let tx_ch = (*tx_dma).global_index() as u8;
         let rx_ch = (*rx_dma).global_index() as u8;
         unsafe {
-            dma::set_trigger_source(tx_ch as usize, T::tx_dma_source());
-            dma::set_trigger_source(rx_ch as usize, T::rx_dma_source());
+            #[cfg(feature = "static-config")]
+            if let Some(static_config) = static_spi_config(T::base_addr()) {
+                dma::set_trigger_source(tx_ch as usize, static_config.tx_dma_source);
+                dma::set_trigger_source(rx_ch as usize, static_config.rx_dma_source);
+            } else {
+                dma::set_trigger_source(tx_ch as usize, T::tx_dma_source());
+                dma::set_trigger_source(rx_ch as usize, T::rx_dma_source());
+            }
+
+            #[cfg(not(feature = "static-config"))]
+            {
+                dma::set_trigger_source(tx_ch as usize, T::tx_dma_source());
+                dma::set_trigger_source(rx_ch as usize, T::rx_dma_source());
+            }
         }
         // We've taken full ownership for the driver's lifetime.
         core::mem::forget((tx_dma, rx_dma));
@@ -368,54 +463,106 @@ impl<'d, T: Instance> Spi<'d, T> {
         miso_pin: Peri<'d, MISO>,
         config: &Config,
     ) {
-        rcc::enable_peripheral(T::fcg_reg(), 1 << T::fcg_bit());
+        #[cfg(feature = "static-config")]
+        if let Some(static_config) = static_spi_config(T::base_addr()) {
+            let _ = (sck_pin, mosi_pin, miso_pin, config);
 
-        gpio::configure_pin(
-            sck_pin.port(), sck_pin.pin(),
-            Mode::Alternate(SCK::af()), Pull::None, OutputType::PushPull,
-        );
-        gpio::configure_pin(
-            mosi_pin.port(), mosi_pin.pin(),
-            Mode::Alternate(MOSI::af()), Pull::None, OutputType::PushPull,
-        );
-        gpio::configure_pin(
-            miso_pin.port(), miso_pin.pin(),
-            Mode::Alternate(MISO::af()), Pull::Up, OutputType::PushPull,
-        );
+            rcc::enable_peripheral(T::fcg_reg(), 1 << T::fcg_bit());
+            gpio::configure_pin_raw(
+                gpio::port_from_index(static_config.sck_port),
+                static_config.sck_pin,
+                static_config.sck_pcr,
+                static_config.sck_pfsr,
+            );
+            gpio::configure_pin_raw(
+                gpio::port_from_index(static_config.mosi_port),
+                static_config.mosi_pin,
+                static_config.mosi_pcr,
+                static_config.mosi_pfsr,
+            );
+            gpio::configure_pin_raw(
+                gpio::port_from_index(static_config.miso_port),
+                static_config.miso_pin,
+                static_config.miso_pcr,
+                static_config.miso_pfsr,
+            );
 
-        let base = T::base_addr();
-
-        // Disable SPI before reconfiguring.
-        unsafe {
-            core::ptr::write_volatile((base as usize + CR1_OFFSET) as *mut u32, 0);
+            let base = T::base_addr();
+            unsafe {
+                core::ptr::write_volatile((base as usize + CR1_OFFSET) as *mut u32, 0);
+                core::ptr::write_volatile((base as usize + CFG1_OFFSET) as *mut u32, static_config.cfg1);
+                core::ptr::write_volatile((base as usize + CFG2_OFFSET) as *mut u32, static_config.cfg2);
+                core::ptr::write_volatile((base as usize + CR1_OFFSET) as *mut u32, static_config.cr1_init);
+            }
+            return;
         }
 
-        // CFG1: leave SS0PV..SS3PV at 0 → all SS pins active-low.
-        unsafe {
-            core::ptr::write_volatile((base as usize + CFG1_OFFSET) as *mut u32, 0);
+        #[cfg(feature = "runtime-config")]
+        {
+            rcc::enable_peripheral(T::fcg_reg(), 1 << T::fcg_bit());
+
+            gpio::configure_pin(
+                sck_pin.port(),
+                sck_pin.pin(),
+                Mode::Alternate(SCK::af()),
+                Pull::None,
+                OutputType::PushPull,
+            );
+            gpio::configure_pin(
+                mosi_pin.port(),
+                mosi_pin.pin(),
+                Mode::Alternate(MOSI::af()),
+                Pull::None,
+                OutputType::PushPull,
+            );
+            gpio::configure_pin(
+                miso_pin.port(),
+                miso_pin.pin(),
+                Mode::Alternate(MISO::af()),
+                Pull::Up,
+                OutputType::PushPull,
+            );
+
+            let base = T::base_addr();
+
+            // Disable SPI before reconfiguring.
+            unsafe {
+                core::ptr::write_volatile((base as usize + CR1_OFFSET) as *mut u32, 0);
+            }
+
+            // CFG1: leave SS0PV..SS3PV at 0 -> all SS pins active-low.
+            unsafe {
+                core::ptr::write_volatile((base as usize + CFG1_OFFSET) as *mut u32, 0);
+            }
+
+            // CFG2: MBR | CPHA | CPOL | LSBF | DSIZE=8bit | SSA=00 (SS0).
+            let mbr = compute_mbr(rcc::pclk1_freq(), config.frequency);
+            let mut cfg2: u32 = 0;
+            if config.clock_phase == ClockPhase::CaptureOnSecondEdge {
+                cfg2 |= CFG2_CPHA;
+            }
+            if config.clock_polarity == ClockPolarity::IdleHigh {
+                cfg2 |= CFG2_CPOL;
+            }
+            cfg2 |= ((mbr as u32) & 0x7) << 2;
+            cfg2 |= CFG2_DSIZE_8BIT;
+            if config.bit_order == BitOrder::LsbFirst {
+                cfg2 |= CFG2_LSBF;
+            }
+            unsafe {
+                core::ptr::write_volatile((base as usize + CFG2_OFFSET) as *mut u32, cfg2);
+            }
+
+            // CR1: master mode, NSS_HARD (SPIMDS=0), SPE off until first transfer.
+            unsafe {
+                core::ptr::write_volatile((base as usize + CR1_OFFSET) as *mut u32, CR1_MSTR);
+            }
+            return;
         }
 
-        // CFG2: MBR | CPHA | CPOL | LSBF | DSIZE=8bit | SSA=00 (SS0).
-        let mbr = compute_mbr(rcc::pclk1_freq(), config.frequency);
-        let mut cfg2: u32 = 0;
-        if config.clock_phase == ClockPhase::CaptureOnSecondEdge {
-            cfg2 |= CFG2_CPHA;
-        }
-        if config.clock_polarity == ClockPolarity::IdleHigh {
-            cfg2 |= CFG2_CPOL;
-        }
-        cfg2 |= ((mbr as u32) & 0x7) << 2;
-        cfg2 |= CFG2_DSIZE_8BIT;
-        if config.bit_order == BitOrder::LsbFirst {
-            cfg2 |= CFG2_LSBF;
-        }
-        unsafe {
-            core::ptr::write_volatile((base as usize + CFG2_OFFSET) as *mut u32, cfg2);
-        }
-
-        // CR1: master mode, NSS_HARD (SPIMDS=0), SPE off until first transfer.
-        unsafe {
-            core::ptr::write_volatile((base as usize + CR1_OFFSET) as *mut u32, CR1_MSTR);
+        #[cfg(not(feature = "runtime-config"))]
+        {
+            panic!("SPI instance is not enabled in the static board config");
         }
     }
 
@@ -548,9 +695,7 @@ impl<'d, T: Instance> Spi<'d, T> {
                 Ok(())
             }
             #[cfg(dma)]
-            Backend::Dma { tx_ch, rx_ch } => {
-                self.dma_transfer(read, write, tx_ch as usize, rx_ch as usize).await
-            }
+            Backend::Dma { tx_ch, rx_ch } => self.dma_transfer(read, write, tx_ch as usize, rx_ch as usize).await,
             #[cfg(not(dma))]
             Backend::Dma { .. } => unreachable!(),
             Backend::Interrupt => self.irq_transfer(read, write).await,
@@ -580,7 +725,8 @@ impl<'d, T: Instance> Spi<'d, T> {
                 while off < data.len() {
                     let chunk = core::cmp::min(tmp.len(), data.len() - off);
                     tmp[..chunk].copy_from_slice(&data[off..off + chunk]);
-                    self.raw_async_transfer(&mut data[off..off + chunk], &tmp[..chunk]).await?;
+                    self.raw_async_transfer(&mut data[off..off + chunk], &tmp[..chunk])
+                        .await?;
                     off += chunk;
                 }
                 Ok(())
@@ -881,24 +1027,36 @@ fn on_err_interrupt(base: u32, idx: usize) {
     SPI_ERR_WAKERS[idx].wake();
 }
 
-pub struct TxInterruptHandler<T: Instance> { _phantom: PhantomData<T> }
-pub struct RxInterruptHandler<T: Instance> { _phantom: PhantomData<T> }
-pub struct ErrInterruptHandler<T: Instance> { _phantom: PhantomData<T> }
+pub struct TxInterruptHandler<T: Instance> {
+    _phantom: PhantomData<T>,
+}
+pub struct RxInterruptHandler<T: Instance> {
+    _phantom: PhantomData<T>,
+}
+pub struct ErrInterruptHandler<T: Instance> {
+    _phantom: PhantomData<T>,
+}
 
 impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I>
     for TxInterruptHandler<T>
 {
-    unsafe fn on_interrupt() { on_tx_interrupt(T::base_addr(), T::index()); }
+    unsafe fn on_interrupt() {
+        on_tx_interrupt(T::base_addr(), T::index());
+    }
 }
 impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I>
     for RxInterruptHandler<T>
 {
-    unsafe fn on_interrupt() { on_rx_interrupt(T::base_addr(), T::index()); }
+    unsafe fn on_interrupt() {
+        on_rx_interrupt(T::base_addr(), T::index());
+    }
 }
 impl<T: Instance, I: crate::interrupt::typelevel::Interrupt> crate::interrupt::typelevel::Handler<I>
     for ErrInterruptHandler<T>
 {
-    unsafe fn on_interrupt() { on_err_interrupt(T::base_addr(), T::index()); }
+    unsafe fn on_interrupt() {
+        on_err_interrupt(T::base_addr(), T::index());
+    }
 }
 
 // ---- embedded-hal trait impls ------------------------------------------------
@@ -910,10 +1068,7 @@ impl<T: Instance> embedded_hal::spi::ErrorType for Spi<'_, T> {
 /// Blocking [`SpiDevice`]. CS is asserted around the whole transaction; each
 /// individual `Operation` runs without touching CS.
 impl<T: Instance> embedded_hal::spi::SpiDevice<u8> for Spi<'_, T> {
-    fn transaction(
-        &mut self,
-        operations: &mut [embedded_hal::spi::Operation<'_, u8>],
-    ) -> Result<(), Self::Error> {
+    fn transaction(&mut self, operations: &mut [embedded_hal::spi::Operation<'_, u8>]) -> Result<(), Self::Error> {
         self.cs_assert();
         for op in operations.iter_mut() {
             self.run_blocking_op(op);

@@ -84,25 +84,40 @@ struct TxRing {
 
 impl TxRing {
     const fn new() -> Self {
-        Self { buf: [0; TX_BUF_SIZE], head: 0, tail: 0 }
+        Self {
+            buf: [0; TX_BUF_SIZE],
+            head: 0,
+            tail: 0,
+        }
     }
-    fn is_empty(&self) -> bool { self.head == self.tail }
-    fn is_full(&self) -> bool { ((self.tail + 1) % TX_BUF_SIZE) == self.head }
+    fn is_empty(&self) -> bool {
+        self.head == self.tail
+    }
+    fn is_full(&self) -> bool {
+        ((self.tail + 1) % TX_BUF_SIZE) == self.head
+    }
     fn push(&mut self, b: u8) -> bool {
-        if self.is_full() { return false; }
+        if self.is_full() {
+            return false;
+        }
         self.buf[self.tail] = b;
         self.tail = (self.tail + 1) % TX_BUF_SIZE;
         true
     }
     fn pop(&mut self) -> Option<u8> {
-        if self.is_empty() { return None; }
+        if self.is_empty() {
+            return None;
+        }
         let b = self.buf[self.head];
         self.head = (self.head + 1) % TX_BUF_SIZE;
         Some(b)
     }
     fn available_write(&self) -> usize {
-        if self.tail >= self.head { TX_BUF_SIZE - 1 - (self.tail - self.head) }
-        else { self.head - self.tail - 1 }
+        if self.tail >= self.head {
+            TX_BUF_SIZE - 1 - (self.tail - self.head)
+        } else {
+            self.head - self.tail - 1
+        }
     }
 }
 
@@ -114,7 +129,11 @@ pub(crate) struct State {
 
 impl State {
     const fn new() -> Self {
-        Self { rx_head: 0, rx_tail: 0, tx_buf: TxRing::new() }
+        Self {
+            rx_head: 0,
+            rx_tail: 0,
+            tx_buf: TxRing::new(),
+        }
     }
 }
 
@@ -131,16 +150,13 @@ static RX_WAKERS: [AtomicWaker; 4] = [const { AtomicWaker::new() }; 4];
 /// Number of times the RXNE/error ISR has fired per UART. Used by the
 /// AT-modem driver to verify the ISR is re-arming and not stalling
 /// behind a latched ORE flag during long modem responses.
-static RX_IRQ_COUNT: [core::sync::atomic::AtomicU32; 4] =
-    [const { core::sync::atomic::AtomicU32::new(0) }; 4];
+static RX_IRQ_COUNT: [core::sync::atomic::AtomicU32; 4] = [const { core::sync::atomic::AtomicU32::new(0) }; 4];
 
 /// Total number of RX bytes pushed into the ring per UART.
-static RX_BYTE_COUNT: [core::sync::atomic::AtomicU32; 4] =
-    [const { core::sync::atomic::AtomicU32::new(0) }; 4];
+static RX_BYTE_COUNT: [core::sync::atomic::AtomicU32; 4] = [const { core::sync::atomic::AtomicU32::new(0) }; 4];
 
 /// Total number of ORE error latches observed per UART.
-static RX_ORE_COUNT: [core::sync::atomic::AtomicU32; 4] =
-    [const { core::sync::atomic::AtomicU32::new(0) }; 4];
+static RX_ORE_COUNT: [core::sync::atomic::AtomicU32; 4] = [const { core::sync::atomic::AtomicU32::new(0) }; 4];
 
 /// Microsecond timestamp (from `Instant::now`, truncated to `u32`) of
 /// the most recent RX ISR that actually pushed a byte into the ring.
@@ -149,15 +165,13 @@ static RX_ORE_COUNT: [core::sync::atomic::AtomicU32; 4] =
 /// right now" diagnostics. A stored value of `0` means "no byte ever
 /// received" (race-free because we also store a sentinel when we
 /// first see data below).
-static RX_LAST_BYTE_US: [core::sync::atomic::AtomicU32; 4] =
-    [const { core::sync::atomic::AtomicU32::new(0) }; 4];
+static RX_LAST_BYTE_US: [core::sync::atomic::AtomicU32; 4] = [const { core::sync::atomic::AtomicU32::new(0) }; 4];
 
 /// Longest observed gap (in µs, also truncated to u32) between two
 /// consecutive RX bytes, per UART. On a healthy 115200-baud channel
 /// this should sit well under 1000 µs during an active modem
 /// response. Resettable via [`rx_reset_max_gap`].
-static RX_MAX_GAP_US: [core::sync::atomic::AtomicU32; 4] =
-    [const { core::sync::atomic::AtomicU32::new(0) }; 4];
+static RX_MAX_GAP_US: [core::sync::atomic::AtomicU32; 4] = [const { core::sync::atomic::AtomicU32::new(0) }; 4];
 
 /// Snapshot of `(irq_count, byte_count, ore_count)` for diagnostics.
 pub fn rx_stats(index: usize) -> (u32, u32, u32) {
@@ -340,7 +354,8 @@ pub(crate) fn on_interrupt(index: usize, base: u32) {
     // We clear all three every time so the ISR is cheap and stays
     // correct even if more than one error is pending.
     if sr.pe().bit() || sr.fe().bit() || had_ore {
-        r.cr1().modify(|_, w| w.cpe().set_bit().cfe().set_bit().core().set_bit());
+        r.cr1()
+            .modify(|_, w| w.cpe().set_bit().cfe().set_bit().core().set_bit());
     }
 }
 
@@ -448,7 +463,9 @@ pub fn peek(index: usize, buf: &mut [u8]) -> usize {
         // the window wraps around the end of the ring.
         let mut idx = state.rx_head;
         for i in 0..want {
-            unsafe { buf[i] = *storage.add(idx); }
+            unsafe {
+                buf[i] = *storage.add(idx);
+            }
             idx += 1;
             if idx == cap {
                 idx = 0;

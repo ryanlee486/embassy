@@ -26,9 +26,11 @@ embedded-storage = "0.3"
 defmt = { version = "1.0", optional = true }
 
 [features]
-default = ["rt", "hc32f460"]
+default = ["rt", "hc32f460", "runtime-config"]
 rt = []
 hc32f460 = []
+static-config = []
+runtime-config = []
 time = ["dep:embassy-time", "embassy-embedded-hal/time"]
 _time-driver = ["dep:embassy-time-driver", "time", "dep:embassy-time-queue-utils"]
 time-driver-timera1 = ["_time-driver"]

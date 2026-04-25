@@ -1,9 +1,9 @@
 use core::cell::{Cell, RefCell};
-use core::sync::atomic::{AtomicU32, Ordering, compiler_fence};
+use core::sync::atomic::{compiler_fence, AtomicU32, Ordering};
 
 use critical_section::CriticalSection;
-use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+use embassy_sync::blocking_mutex::Mutex;
 use embassy_time_driver::Driver;
 use embassy_time_queue_utils::Queue;
 
@@ -231,10 +231,14 @@ pub(crate) fn init() {
     r.iconr().write(|w| w.iten1().set_bit());
 
     r.bcstr().write(|w| unsafe {
-        w.dir().set_bit()
-            .ckdiv().bits(ckdiv)
-            .itenovf().set_bit()
-            .start().set_bit()
+        w.dir()
+            .set_bit()
+            .ckdiv()
+            .bits(ckdiv)
+            .itenovf()
+            .set_bit()
+            .start()
+            .set_bit()
     });
 
     unsafe {

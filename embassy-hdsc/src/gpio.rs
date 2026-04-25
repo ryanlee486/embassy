@@ -31,6 +31,18 @@ pub enum Port {
     H = 5,
 }
 
+#[cfg(feature = "static-config")]
+pub(crate) fn port_from_index(index: u8) -> Port {
+    match index {
+        0 => Port::A,
+        1 => Port::B,
+        2 => Port::C,
+        3 => Port::D,
+        4 => Port::E,
+        _ => Port::H,
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Pull {
     None,
@@ -183,7 +195,8 @@ pub fn configure_pin(port: Port, pin: u8, mode: Mode, pull: Pull, otype: OutputT
                 let v = core::ptr::read_volatile(pcr);
                 core::ptr::write_volatile(pcr, v | (1u16 << 1)); // POUTE
                 let v = core::ptr::read_volatile(pcr);
-                core::ptr::write_volatile(pcr, (v & !(0x03u16 << 4)) | (2u16 << 4)); // DRV=HIGH
+                core::ptr::write_volatile(pcr, (v & !(0x03u16 << 4)) | (2u16 << 4));
+                // DRV=HIGH
             }
             Mode::Analog => {
                 let v = core::ptr::read_volatile(pcr);
@@ -207,6 +220,19 @@ pub fn configure_pin(port: Port, pin: u8, mode: Mode, pull: Pull, otype: OutputT
             let v = core::ptr::read_volatile(pfsr);
             core::ptr::write_volatile(pfsr, (v & !0x3Fu16) | (af_val as u16));
         }
+    }
+
+    gpio_lock();
+}
+
+/// Configure a pin from host-generated PCR/PFSR register values.
+#[cfg(feature = "static-config")]
+pub fn configure_pin_raw(port: Port, pin: u8, pcr_bits: u16, pfsr_bits: u16) {
+    gpio_unlock();
+
+    unsafe {
+        core::ptr::write_volatile(pcr_addr(port, pin), pcr_bits);
+        core::ptr::write_volatile(pfsr_addr(port, pin), pfsr_bits);
     }
 
     gpio_lock();

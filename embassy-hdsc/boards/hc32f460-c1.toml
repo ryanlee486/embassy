@@ -1,0 +1,76 @@
+# Static driver-level configuration for the rshc HC32F460 C1/C1P8 firmware.
+#
+# Scope is intentionally limited to embassy-hdsc peripheral drivers whose
+# constructors currently do clock/divider calculation or type-level AF
+# resolution: USART, SPI, I2C, and I2S. RCC stays hardcoded in the HAL because
+# all current boards use the same clock tree. Plain GPIO users such as scan LED
+# and relays stay in application code.
+
+[usart.USART1]
+enabled = true
+tx = "PA9"
+rx = "PA10"
+baud = 115_200
+parity = "none"
+stop_bits = 1
+rx_irq_priority = 0x90
+
+[usart.USART2]
+enabled = true
+tx = "PA2"
+rx = "PA3"
+baud = 115_200
+parity = "none"
+stop_bits = 1
+rx_irq_priority = 0x20
+
+[usart.USART4]
+enabled = true
+tx = "PB3"
+rx = "PB4"
+baud = 4_800
+parity = "none"
+stop_bits = 1
+rx_irq_priority = 0x30
+
+[spi.SPI1]
+enabled = true
+sck = "PA5"
+mosi = "PA7"
+miso = "PA6"
+cs = "PA4"
+mode = 0
+bit_order = "msb"
+frequency_hz = 50_000_000
+backend = "dma"
+tx_dma = "DMA2_CH2"
+rx_dma = "DMA2_CH3"
+
+[i2c.I2C1]
+enabled = true
+scl = "PC0"
+sda = "PC1"
+frequency_hz = 50_000
+irq_priority = 0x90
+bus_recovery = true
+
+[i2c.I2C3]
+enabled = true
+scl = "PB8"
+sda = "PB9"
+frequency_hz = 400_000
+irq_priority = 0x90
+bus_recovery = true
+
+[i2s.I2S3]
+enabled = true
+mclk = "PB12"
+ck = "PB13"
+ws = "PB14"
+sd = "PB15"
+tx_dma = "DMA1_CH0"
+standard = "philips"
+data_length = 16
+channel_length = 16
+master_clock = true
+sample_rate = 11_025

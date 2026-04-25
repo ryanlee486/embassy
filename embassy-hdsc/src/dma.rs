@@ -49,19 +49,14 @@ const DMA_TC_SOURCES: [u32; 8] = [
 /// makes the failure explicit (logged via `ERR_COUNT`) and lets us
 /// clean up the channel gracefully.
 const DMA_ERR_IRQS: [u16; 2] = [48, 49];
-const DMA_ERR_SOURCES: [u32; 2] = [
-    interrupt_source::DMA1_ERR,
-    interrupt_source::DMA2_ERR,
-];
+const DMA_ERR_SOURCES: [u32; 2] = [interrupt_source::DMA1_ERR, interrupt_source::DMA2_ERR];
 
 pub(crate) static CHANNEL_WAKERS: [AtomicWaker; 8] = [const { AtomicWaker::new() }; 8];
 pub(crate) static CHANNEL_COMPLETE: [AtomicBool; 8] = [const { AtomicBool::new(false) }; 8];
 
 /// Per-channel error counters (TRNERR or REQERR). Incremented by the
 /// DMA error ISR; read from application code for diagnostics.
-pub static ERR_COUNT: [core::sync::atomic::AtomicU32; 8] = [
-    const { core::sync::atomic::AtomicU32::new(0) }; 8
-];
+pub static ERR_COUNT: [core::sync::atomic::AtomicU32; 8] = [const { core::sync::atomic::AtomicU32::new(0) }; 8];
 
 /// Optional per-channel completion callback, invoked from the TC ISR **before**
 /// the generic waker fires. Used by drivers that need to re-arm the next
@@ -69,8 +64,7 @@ pub static ERR_COUNT: [core::sync::atomic::AtomicU32; 8] = [
 /// raw pointer so we can atomically install/uninstall without requiring the
 /// embassy-sync Mutex. A `null` pointer disables the callback.
 pub type ChannelCallback = fn(usize);
-pub(crate) static CHANNEL_CALLBACKS: [AtomicPtr<()>; 8] =
-    [const { AtomicPtr::new(core::ptr::null_mut()) }; 8];
+pub(crate) static CHANNEL_CALLBACKS: [AtomicPtr<()>; 8] = [const { AtomicPtr::new(core::ptr::null_mut()) }; 8];
 
 /// Install a completion callback for a DMA channel. Passing `None` removes
 /// any previously installed callback. The callback runs in the channel's TC
@@ -92,7 +86,11 @@ fn dma2() -> &'static DmaRegs {
 }
 
 fn dma_regs(global_ch: usize) -> &'static DmaRegs {
-    if global_ch < 4 { dma1() } else { dma2() }
+    if global_ch < 4 {
+        dma1()
+    } else {
+        dma2()
+    }
 }
 
 fn local_ch(global_ch: usize) -> usize {
@@ -150,8 +148,12 @@ pub(crate) fn init() {
     // Unmask the per-channel error bits too: `INTMASK0` reset value has
     // REQERR[3:2] set (bit 18, 19). Clear bits 0..3 and 16..19 so every
     // channel's TRNERR / REQERR can propagate.
-    dma1().intmask0().modify(|r, w| unsafe { w.bits(r.bits() & !0x000F_000F) });
-    dma2().intmask0().modify(|r, w| unsafe { w.bits(r.bits() & !0x000F_000F) });
+    dma1()
+        .intmask0()
+        .modify(|r, w| unsafe { w.bits(r.bits() & !0x000F_000F) });
+    dma2()
+        .intmask0()
+        .modify(|r, w| unsafe { w.bits(r.bits() & !0x000F_000F) });
 }
 
 /// Set the AOS trigger source for a DMA channel.
@@ -165,18 +167,34 @@ pub unsafe fn set_trigger_source(global_ch: usize, source: u32) {
     let bits = source & 0x1ff;
     if global_ch < 4 {
         match local {
-            0 => { aos.dma1_trgsel0().write(|w| unsafe { w.bits(bits) }); }
-            1 => { aos.dma1_trgsel1().write(|w| unsafe { w.bits(bits) }); }
-            2 => { aos.dma1_trgsel2().write(|w| unsafe { w.bits(bits) }); }
-            3 => { aos.dma1_trgsel3().write(|w| unsafe { w.bits(bits) }); }
+            0 => {
+                aos.dma1_trgsel0().write(|w| unsafe { w.bits(bits) });
+            }
+            1 => {
+                aos.dma1_trgsel1().write(|w| unsafe { w.bits(bits) });
+            }
+            2 => {
+                aos.dma1_trgsel2().write(|w| unsafe { w.bits(bits) });
+            }
+            3 => {
+                aos.dma1_trgsel3().write(|w| unsafe { w.bits(bits) });
+            }
             _ => unreachable!(),
         }
     } else {
         match local {
-            0 => { aos.dma2_trgsel0().write(|w| unsafe { w.bits(bits) }); }
-            1 => { aos.dma2_trgsel1().write(|w| unsafe { w.bits(bits) }); }
-            2 => { aos.dma2_trgsel2().write(|w| unsafe { w.bits(bits) }); }
-            3 => { aos.dma2_trgsel3().write(|w| unsafe { w.bits(bits) }); }
+            0 => {
+                aos.dma2_trgsel0().write(|w| unsafe { w.bits(bits) });
+            }
+            1 => {
+                aos.dma2_trgsel1().write(|w| unsafe { w.bits(bits) });
+            }
+            2 => {
+                aos.dma2_trgsel2().write(|w| unsafe { w.bits(bits) });
+            }
+            3 => {
+                aos.dma2_trgsel3().write(|w| unsafe { w.bits(bits) });
+            }
             _ => unreachable!(),
         }
     }
@@ -234,13 +252,7 @@ pub unsafe fn configure_channel(
 /// bus TRNERR. Unlike [`configure_channel`] this does **not** touch
 /// `CHCTL` (HSIZE, SINC/DINC, IE, repeat counts) or the AOS `TRGSEL`,
 /// which stay valid across the chain.
-pub unsafe fn reload_channel(
-    global_ch: usize,
-    src: u32,
-    dst: u32,
-    block_size: u16,
-    transfer_count: u16,
-) {
+pub unsafe fn reload_channel(global_ch: usize, src: u32, dst: u32, block_size: u16, transfer_count: u16) {
     let r = dma_regs(global_ch);
     let ch = local_ch(global_ch);
     let mask = 1u32 << ch;
@@ -426,14 +438,38 @@ impl_dma_channel!(DMA2_CH3, 7);
 // Transfer-complete ISRs. One per global channel index; pinned to the IRQ
 // lines listed in `DMA_TC_IRQS` via `irq_setup()` in `init()`. Keep these as
 // plain `#[no_mangle]` externs so they live even without `bind_interrupts!`.
-#[no_mangle] unsafe extern "C" fn INT040() { on_interrupt(0); }
-#[no_mangle] unsafe extern "C" fn INT041() { on_interrupt(1); }
-#[no_mangle] unsafe extern "C" fn INT042() { on_interrupt(2); }
-#[no_mangle] unsafe extern "C" fn INT043() { on_interrupt(3); }
-#[no_mangle] unsafe extern "C" fn INT044() { on_interrupt(4); }
-#[no_mangle] unsafe extern "C" fn INT045() { on_interrupt(5); }
-#[no_mangle] unsafe extern "C" fn INT046() { on_interrupt(6); }
-#[no_mangle] unsafe extern "C" fn INT047() { on_interrupt(7); }
+#[no_mangle]
+unsafe extern "C" fn INT040() {
+    on_interrupt(0);
+}
+#[no_mangle]
+unsafe extern "C" fn INT041() {
+    on_interrupt(1);
+}
+#[no_mangle]
+unsafe extern "C" fn INT042() {
+    on_interrupt(2);
+}
+#[no_mangle]
+unsafe extern "C" fn INT043() {
+    on_interrupt(3);
+}
+#[no_mangle]
+unsafe extern "C" fn INT044() {
+    on_interrupt(4);
+}
+#[no_mangle]
+unsafe extern "C" fn INT045() {
+    on_interrupt(5);
+}
+#[no_mangle]
+unsafe extern "C" fn INT046() {
+    on_interrupt(6);
+}
+#[no_mangle]
+unsafe extern "C" fn INT047() {
+    on_interrupt(7);
+}
 
 /// Aggregate error ISR (called once per DMA controller). Scans all four
 /// channels for pending TRNERR / REQERR flags, clears them, updates the
@@ -466,5 +502,11 @@ pub(crate) fn on_error_interrupt(controller: usize) {
     }
 }
 
-#[no_mangle] unsafe extern "C" fn INT048() { on_error_interrupt(0); }
-#[no_mangle] unsafe extern "C" fn INT049() { on_error_interrupt(1); }
+#[no_mangle]
+unsafe extern "C" fn INT048() {
+    on_error_interrupt(0);
+}
+#[no_mangle]
+unsafe extern "C" fn INT049() {
+    on_error_interrupt(1);
+}

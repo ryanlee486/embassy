@@ -180,7 +180,7 @@ impl Default for Config {
             upll: Some(UPllConfig::default()),
             sysclk_source: SysclkSource::Mpll,
             // SYSCLK = MPLL_P = (8 MHz / 1) * 50 / 2 = 200 MHz
-            hclk_prescaler:  Prescaler::Div1, // HCLK  = 200 MHz / 1 = 200 MHz
+            hclk_prescaler: Prescaler::Div1,  // HCLK  = 200 MHz / 1 = 200 MHz
             pclk0_prescaler: Prescaler::Div1, // PCLK0 = 200 MHz / 1 = 200 MHz
             pclk1_prescaler: Prescaler::Div2, // PCLK1 = 192 MHz / 2 = 96 MHz
             pclk2_prescaler: Prescaler::Div4, // PCLK2 = 200 MHz / 4 = 50 MHz
@@ -202,20 +202,28 @@ unsafe fn fcg0_lock() {
 
 /// Unlock clock configuration registers (FPRC bit 0).
 unsafe fn fprc_clock_unlock() {
-    sysreg().pwr_fprc().modify(|r, w| unsafe { w.bits((r.bits() | 0x01) | 0xA500) });
+    sysreg()
+        .pwr_fprc()
+        .modify(|r, w| unsafe { w.bits((r.bits() | 0x01) | 0xA500) });
 }
 
 unsafe fn fprc_clock_lock() {
-    sysreg().pwr_fprc().modify(|r, w| unsafe { w.bits(0xA500 | (r.bits() & !0x01)) });
+    sysreg()
+        .pwr_fprc()
+        .modify(|r, w| unsafe { w.bits(0xA500 | (r.bits() & !0x01)) });
 }
 
 /// Unlock power configuration registers (FPRC bit 1).
 unsafe fn fprc_power_unlock() {
-    sysreg().pwr_fprc().modify(|r, w| unsafe { w.bits((r.bits() | 0x02) | 0xA500) });
+    sysreg()
+        .pwr_fprc()
+        .modify(|r, w| unsafe { w.bits((r.bits() | 0x02) | 0xA500) });
 }
 
 unsafe fn fprc_power_lock() {
-    sysreg().pwr_fprc().modify(|r, w| unsafe { w.bits(0xA500 | (r.bits() & !0x02)) });
+    sysreg()
+        .pwr_fprc()
+        .modify(|r, w| unsafe { w.bits(0xA500 | (r.bits() & !0x02)) });
 }
 
 unsafe fn clock_config_wait() {
@@ -434,9 +442,7 @@ pub(crate) unsafe fn feed_wdt_raw() {
 
 fn compute_sysclk(config: &Config) -> u32 {
     match (&config.sysclk_source, &config.mpll) {
-        (SysclkSource::Mpll, Some(pll)) => {
-            (config.hse_frequency / pll.m as u32) * pll.n as u32 / pll.p as u32
-        }
+        (SysclkSource::Mpll, Some(pll)) => (config.hse_frequency / pll.m as u32) * pll.n as u32 / pll.p as u32,
         (SysclkSource::Hse, _) => config.hse_frequency,
         (SysclkSource::Hsi, _) => 16_000_000,
         (SysclkSource::Mpll, None) => config.hse_frequency,
@@ -552,9 +558,15 @@ pub fn enable_peripheral(fcg_reg: u32, bit_mask: u32) {
                 m.fcg0().modify(|r, w| w.bits(r.bits() & !bit_mask));
                 fcg0_lock();
             }
-            1 => { m.fcg1().modify(|r, w| w.bits(r.bits() & !bit_mask)); }
-            2 => { m.fcg2().modify(|r, w| w.bits(r.bits() & !bit_mask)); }
-            3 => { m.fcg3().modify(|r, w| w.bits(r.bits() & !bit_mask)); }
+            1 => {
+                m.fcg1().modify(|r, w| w.bits(r.bits() & !bit_mask));
+            }
+            2 => {
+                m.fcg2().modify(|r, w| w.bits(r.bits() & !bit_mask));
+            }
+            3 => {
+                m.fcg3().modify(|r, w| w.bits(r.bits() & !bit_mask));
+            }
             _ => core::panic!("invalid FCG register"),
         }
     }
@@ -570,9 +582,15 @@ pub fn disable_peripheral(fcg_reg: u32, bit_mask: u32) {
                 m.fcg0().modify(|r, w| w.bits(r.bits() | bit_mask));
                 fcg0_lock();
             }
-            1 => { m.fcg1().modify(|r, w| w.bits(r.bits() | bit_mask)); }
-            2 => { m.fcg2().modify(|r, w| w.bits(r.bits() | bit_mask)); }
-            3 => { m.fcg3().modify(|r, w| w.bits(r.bits() | bit_mask)); }
+            1 => {
+                m.fcg1().modify(|r, w| w.bits(r.bits() | bit_mask));
+            }
+            2 => {
+                m.fcg2().modify(|r, w| w.bits(r.bits() | bit_mask));
+            }
+            3 => {
+                m.fcg3().modify(|r, w| w.bits(r.bits() | bit_mask));
+            }
             _ => core::panic!("invalid FCG register"),
         }
     }
